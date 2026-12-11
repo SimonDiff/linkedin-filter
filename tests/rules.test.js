@@ -56,13 +56,12 @@ test('profile addresses become keys', () => {
   assert.equal(R.profileKey('Jane Doe'), null);
 });
 
-test('people rules match by address or by name', () => {
+test('people rules take addresses only', () => {
   const byUrl = R.parseProfile('https://www.linkedin.com/in/jane-doe/');
   assert.ok(byUrl.test([{ key: 'in/jane-doe', name: '' }]));
   assert.ok(!byUrl.test([{ key: 'in/jane-doe-2', name: 'Jane Doe' }]));
-  const byName = R.parseProfile('Jane Doe');
-  assert.ok(byName.test([{ key: 'in/x', name: 'Jane Doe • 2nd' }]));
-  assert.ok(!byName.test([{ key: 'in/x', name: 'Janet Doerr' }]));
+  assert.equal(R.parseProfile('Jane Doe').ok, false);
+  assert.equal(R.parseProfile('/company/acme').key, 'company/acme');
 });
 
 test('evaluate respects scope, enabled, and prefers people rules', () => {
@@ -85,5 +84,5 @@ test('evaluate respects scope, enabled, and prefers people rules', () => {
 test('describe', () => {
   assert.equal(R.describe({ type: 'keyword', value: ' ai + hiring ' }), 'keyword “ai + hiring”');
   assert.equal(R.describe({ type: 'profile', value: 'https://linkedin.com/in/jane/' }), 'profile jane');
-  assert.equal(R.describe({ type: 'profile', value: 'Jane Doe' }), 'name “Jane Doe”');
+  assert.equal(R.describe({ type: 'profile', value: '/company/acme' }), 'page acme');
 });

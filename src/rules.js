@@ -10,7 +10,7 @@
 //   /\bthought ?leader/ a regular expression, for anything else
 //
 // People rules: a profile or page address (linkedin.com/in/…, /company/…,
-// /showcase/…, /school/…), or a name to match against the author's name.
+// /showcase/…, /school/…). Only addresses: names have too many homonyms.
 (function (root) {
   // Lowercase, without accents, with look-alike letters folded back to plain
   // ones (𝗯𝗼𝗹𝗱 → bold: NFKC handles the "mathematical" letters), with
@@ -107,18 +107,15 @@
     return `${m[1].toLowerCase()}/${slug.toLowerCase()}`;
   }
 
-  // Parses a people rule: an address becomes a profile key, anything else is
-  // a name. Returns { ok, key?, name?, test(profiles), error }.
-  // `profiles` is a list of { key, name } found on the item.
+  // Parses a people rule: a profile or page address, as a profile key.
+  // Returns { ok, key?, test(profiles), error }. `profiles` is a list of
+  // { key, name } found on the item.
   function parseProfile(value) {
     const src = String(value || '').trim();
     if (!src) return { ok: false, error: 'Empty rule', test: () => false };
     const key = profileKey(src);
     if (key) return { ok: true, key, test: (profiles) => profiles.some((p) => p.key === key) };
-    const rx = termRegex(src.replace(/^@/, ''));
-    if (!rx) return { ok: false, error: 'Empty rule', test: () => false };
-    const name = normalize(src.replace(/^@/, '')).trim();
-    return { ok: true, name, test: (profiles) => profiles.some((p) => p.name && rx.test(normalize(p.name))) };
+    return { ok: false, error: 'Paste a profile or page address, like linkedin.com/in/jane-doe', test: () => false };
   }
 
   // Compiles the stored rule lists once per settings change.
@@ -154,7 +151,7 @@
   function describe(rule) {
     if (rule.type === 'profile') {
       const key = profileKey(rule.value);
-      return key ? `profile ${key.split('/')[1]}` : `name “${rule.value.trim()}”`;
+      return `${key && key.startsWith('in/') ? 'profile' : 'page'} ${key ? key.split('/')[1] : rule.value.trim()}`;
     }
     return `keyword “${String(rule.value).trim()}”`;
   }

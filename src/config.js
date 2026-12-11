@@ -76,14 +76,14 @@
     panels: [
       {
         id: 'games',
-        label: 'LinkedIn puzzle games',
+        label: 'puzzle games',
         headings: /^(LinkedIn Puzzle Games|Today[’']s puzzles|Puzzle games|LinkedIn games|Giochi di LinkedIn|I rompicapi di oggi)$/i,
         has: 'a[href*="/games/"]',
         selector: '.games-module, [data-view-name*="games"]',
       },
       {
         id: 'railAds',
-        label: 'Ad box',
+        label: 'ad box',
         // The tiny "Ad" label in the box's top corner.
         headings: /^(Ad|Ads|Annuncio|Anzeige|Publicité|Anuncio|Promoted)$/i,
         selector: '.ad-banner-container, section.ad-banner-container, [data-ad-banner], iframe[title="Advertisement" i]',

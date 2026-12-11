@@ -8,14 +8,14 @@ see the [privacy policy](PRIVACY.md).
 DiffFilter is an independent project, not affiliated with or endorsed by LinkedIn.
 
 > [!NOTE]
-> Version 0.1, not on the Chrome Web Store yet. Install it from GitHub: see [Install](#install-chrome).
+> Version 0.2, not on the Chrome Web Store yet. Install it from GitHub: see [Install](#install-chrome).
 
 ## Features
 
 - **Keywords:** hide posts and comments that contain a word, a phrase, or a combination of words.
   Case and accents don't matter, and 𝗯𝗼𝗹𝗱 or 𝘪𝘵𝘢𝘭𝘪𝘤 look-alike letters are read as plain ones.
 - **People and pages:** hide posts and comments by someone without blocking, unfollowing or disconnecting.
-  They'll never know. Paste their profile or page address, or type their name.
+  They'll never know. Paste their profile or page address.
 - **Ads and boxes:** LinkedIn puzzle games, ad boxes, promoted posts, and optionally suggested posts,
   "Add to your feed" and LinkedIn News.
 - **Collapse or remove:** by default a hidden item shrinks to one line, *Hidden by DiffFilter for keyword “crypto”*,
@@ -31,7 +31,9 @@ DiffFilter is an independent project, not affiliated with or endorsed by LinkedI
 
 ### Keyword rules
 
-Add rules one at a time in the settings. Each rule can hide posts, comments, or both.
+Add rules one at a time in the settings. Each rule can hide posts, comments, or both, and works on its own:
+an item is hidden as soon as any rule matches. The settings show worked examples of each kind of rule, with sample
+posts marked *Hidden* or *Shown*, and a box to try a rule on your own text.
 
 | Rule | Hides text that has |
 |---|---|
@@ -48,11 +50,11 @@ but not its comments, which are judged one by one. So a post isn't hidden becaus
 
 ### People and pages rules
 
-- **An address** (`linkedin.com/in/jane-doe`, `/company/acme`, `/showcase/…`, `/school/…`) hides posts and comments by
-  that person or page. It also hides posts where they're the one shown at the top: "Jane Doe likes this",
-  reposts of their posts. It does *not* hide posts that just @mention them.
-- **A name** (`Jane Doe`) matches the name shown on the post or comment. Handy for people whose
-  address you don't have, but anyone with the same name is hidden too.
+Paste the address of a profile or page (`linkedin.com/in/jane-doe`, `/company/acme`, `/showcase/…`, `/school/…`):
+open it on LinkedIn and copy the address bar. Names aren't accepted on purpose: there are too many namesakes.
+
+A rule hides posts and comments by that person or page. It also hides posts where they're the one shown at the top
+("Jane Doe likes this", reposts of their posts). It does *not* hide posts that just @mention them.
 
 ## Where to find the settings
 
@@ -114,6 +116,7 @@ No build step: plain JavaScript, Manifest V3. After editing a file, hit ↻ on t
 | `src/store.js` | Settings (`chrome.storage.sync`) and stats (`chrome.storage.local`), backup and restore. |
 | `src/scanner.js` | Finds posts, comments and boxes as LinkedIn adds them, collapses or removes the ones that match. |
 | `src/settings-ui.js` | The settings panel (Shadow DOM), used in the dialog on LinkedIn and on the options page. |
+| `src/illustrations.js` | The little SVG pictures in the settings. |
 | `src/nav.js` | The More menu item, the feed counter and the settings dialog. |
 | `src/content.js`, `src/background.js`, `src/options.*` | Wiring: start-up, toolbar icon, options page. |
 
