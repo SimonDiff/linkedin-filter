@@ -1,0 +1,29 @@
+# macOS
+.DS_Store
+._*
+.AppleDouble
+.Spotlight-V100
+.Trashes
+Icon?
+!icons/
+!icons/icon32.png
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Build output and packaged copies (releases are attached on GitHub instead)
+*.zip
+*.crx
+*.pem
+dist/
+
+# Backups and local scratch
+*.bak
+*.orig
+*.tmp
+.env
+.env.*
+node_modules/
