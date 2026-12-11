@@ -61,6 +61,9 @@ test('people rules take addresses only', () => {
   assert.ok(byUrl.test([{ key: 'in/jane-doe', name: '' }]));
   assert.ok(!byUrl.test([{ key: 'in/jane-doe-2', name: 'Jane Doe' }]));
   assert.equal(R.parseProfile('Jane Doe').ok, false);
+  assert.equal(R.parseProfile('/in/jane-doe').key, 'in/jane-doe');
+  assert.equal(R.parseProfile('jane-doe-12345').key, 'in/jane-doe-12345');
+  assert.equal(R.parseProfile('@jane').key, 'in/jane');
   assert.equal(R.parseProfile('/company/acme').key, 'company/acme');
 });
 
@@ -85,4 +88,10 @@ test('describe', () => {
   assert.equal(R.describe({ type: 'keyword', value: ' ai + hiring ' }), 'keyword “ai + hiring”');
   assert.equal(R.describe({ type: 'profile', value: 'https://linkedin.com/in/jane/' }), 'profile jane');
   assert.equal(R.describe({ type: 'profile', value: '/company/acme' }), 'page acme');
+});
+
+test('highlightParts bolds the required words only', () => {
+  const parts = R.highlightParts('ai|ml + hiring + -remote', 'Hiring AI folks, not remote');
+  assert.deepEqual(parts.filter((p) => p.hit).map((p) => p.text), ['Hiring', 'AI']);
+  assert.deepEqual(R.highlightParts('crypto*', 'Cryptocurrency!').filter((p) => p.hit).map((p) => p.text), ['Crypto']);
 });

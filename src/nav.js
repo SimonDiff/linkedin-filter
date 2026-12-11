@@ -2,7 +2,7 @@
 // menu (on every page), and a small counter next to the feed's
 // "Select feed view" control (on the home feed). Both open the settings dialog.
 (function (root) {
-  const { CONFIG } = root.LF;
+  const { CONFIG, rules: R, store } = root.LF;
   const log = (...a) => console.debug('[LF]', ...a);
 
   // Funnel, drawn like LinkedIn's 2026 outline icons.
@@ -145,7 +145,7 @@
   function makeChip() {
     const host = document.createElement('span');
     host.className = 'lf-chip';
-    host.style.cssText = 'display:inline-flex;align-items:center;margin-right:8px;vertical-align:middle;flex:none;';
+    host.style.cssText = 'display:inline-flex;align-items:center;margin-right:8px;vertical-align:middle;flex:none;'; // replaced in placeChip when it can sit on the row
     const sr = host.attachShadow({ mode: 'open' });
     sr.innerHTML = `<style>
       :host { all: initial; display: inline-flex; }
@@ -170,21 +170,120 @@
     } else t.textContent = CONFIG.name;
   }
 
+  // The page colour behind `el`, so the chip can sit on LinkedIn's divider
+  // line and cut it, the way "Select feed view" does on the right.
+  function canvasBehind(el) {
+    for (let a = el; a; a = a.parentElement) {
+      const c = getComputedStyle(a).backgroundColor;
+      if (c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c)) return c;
+    }
+    return '#f4f2ee';
+  }
+
+  // On the same line as "Select feed view", at the left end: the chip goes
+  // into the full-width row that holds the control, pinned to its left edge.
   function placeChip(n) {
     if (chip && chip.isConnected) { setChipCount(n); return; }
     const control = [...document.querySelectorAll('main button, main [role="button"]')].find((b) => CONFIG.feedViewLabel.test(textOf(b)));
     if (!control) return;
-    let c = control;
-    while (c.parentElement && c.parentElement.children.length === 1 && !c.parentElement.matches('main')) c = c.parentElement;
     chip = chip || makeChip();
-    c.before(chip);
+    let row = null;
+    for (let a = control.parentElement, i = 0; a && i < 6 && !a.matches('main'); a = a.parentElement, i++) {
+      const r = a.getBoundingClientRect();
+      if (r.width >= 360 && r.height <= 64) { row = a; break; }
+    }
+    if (row) {
+      if (getComputedStyle(row).position === 'static') row.style.position = 'relative';
+      chip.style.cssText = `position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:1;display:inline-flex;align-items:center;padding-right:8px;background:${canvasBehind(row)};`;
+      row.append(chip);
+    } else {
+      let c = control;
+      while (c.parentElement && c.parentElement.children.length === 1 && !c.parentElement.matches('main')) c = c.parentElement;
+      c.before(chip);
+    }
     setChipCount(n);
     log('added feed chip');
   }
 
+  // ---- Button on profile and page headers ----------------------------------------
+
+  // Next to Follow / Message / More on a person's profile or a company,
+  // showcase or school page: one click hides everything they post.
+  let profileBtn = null;
+  let profiles = [];
+  const ACTION = /^(Follow|Following|Message|Connect|Pending|More|Visit website|Segui|Segui già|Messaggio|Collegati|In attesa|Altro|Visita il sito web)$/i;
+  const OWN_PROFILE = /^(Add profile section|Enhance profile|Open to|Aggiungi sezione del profilo|Disponibile per)/i;
+
+  const ruleFor = (key) => profiles.find((r) => R.parseProfile(r.value).key === key);
+
+  function makeProfileButton() {
+    const host = document.createElement('span');
+    host.className = 'lf-profile-btn';
+    host.style.cssText = 'display:inline-flex;align-items:center;flex:none;';
+    const sr = host.attachShadow({ mode: 'open' });
+    sr.innerHTML = `<style>
+      :host { all: initial; display: inline-flex; }
+      button { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px 0 12px; border-radius: 16px;
+        font: 600 16px/1 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: rgba(0,0,0,.75); box-shadow: inset 0 0 0 1px rgba(0,0,0,.6); white-space: nowrap; transition: background .15s, box-shadow .15s; }
+      button:hover { background: rgba(0,0,0,.08); box-shadow: inset 0 0 0 2px rgba(0,0,0,.75); color: rgba(0,0,0,.9); }
+      button:focus-visible { outline: 2px solid #0a66c2; outline-offset: 2px; }
+      button.on { background: #ffe3f6; color: #b0007f; box-shadow: inset 0 0 0 1px #fd2ec0; }
+      button.on:hover { background: #ffd0ef; box-shadow: inset 0 0 0 2px #fd2ec0; }
+    </style><button type="button">${ICON(16)}<span class="t"></span></button>`;
+    sr.querySelector('button').addEventListener('click', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const key = host.dataset.key;
+      await store.update((s) => {
+        if (s.profiles.some((r) => R.parseProfile(r.value).key === key)) s.profiles = s.profiles.filter((r) => R.parseProfile(r.value).key !== key);
+        else s.profiles = [...s.profiles, { id: store.newId(), value: `https://www.linkedin.com/${key}/`, scope: 'all', enabled: true }];
+        return s;
+      });
+    });
+    return host;
+  }
+
+  function updateProfileButton() {
+    if (!profileBtn) return;
+    const key = profileBtn.dataset.key;
+    const r = ruleFor(key);
+    const on = !!(r && r.enabled !== false);
+    const person = key.startsWith('in/');
+    const b = profileBtn.shadowRoot.querySelector('button');
+    b.classList.toggle('on', on);
+    b.querySelector('.t').textContent = on ? 'Posts hidden' : 'Hide posts';
+    b.title = on
+      ? `${CONFIG.name} hides ${person ? 'their' : 'this page’s'} posts and comments. Click to show them again.`
+      : `Hide ${person ? 'their' : 'this page’s'} posts and comments with ${CONFIG.name}. ${person ? 'They won’t know.' : ''}`.trim();
+  }
+
+  function placeProfileButton() {
+    const key = /^\/(in|company|showcase|school)\//.test(location.pathname) ? R.profileKey(location.pathname) : null;
+    if (profileBtn && (!key || profileBtn.dataset.key !== key)) { profileBtn.remove(); profileBtn = null; }
+    if (!key) return;
+    if (profileBtn && profileBtn.isConnected) { updateProfileButton(); return; }
+    const top = (el) => el.getBoundingClientRect().top + scrollY;
+    const buttons = [...document.querySelectorAll('main button, main a[role="button"], main a[href]')]
+      .filter((b) => top(b) < 900 && visible(b));
+    if (buttons.some((b) => OWN_PROFILE.test(textOf(b)))) return; // your own profile
+    const actions = buttons.filter((b) => ACTION.test(textOf(b)) || ACTION.test((b.getAttribute('aria-label') || '').split(' ')[0]));
+    if (!actions.length) return;
+    let a = actions[0];
+    while (a.parentElement && !a.parentElement.matches('main') && actions.filter((x) => a.parentElement.contains(x)).length < 2) a = a.parentElement;
+    const row = a.parentElement;
+    if (!row || row.matches('main')) return;
+    profileBtn = profileBtn || makeProfileButton();
+    profileBtn.dataset.key = key;
+    row.append(profileBtn);
+    updateProfileButton();
+    log('added profile button for', key);
+  }
+
   function start() {
     watchMoreMenu();
-    root.LF.scanner.onCount(placeChip);
+    store.load().then((s) => { profiles = s.profiles; placeProfileButton(); });
+    store.onChange((s) => { profiles = s.profiles; updateProfileButton(); });
+    root.LF.scanner.onCount((n) => { placeChip(n); placeProfileButton(); });
   }
 
   root.LF = Object.assign(root.LF || {}, { nav: { start, openSettings, closeSettings }, openSettings });

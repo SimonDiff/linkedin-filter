@@ -77,6 +77,7 @@
       {
         id: 'games',
         label: 'puzzle games',
+        title: 'Puzzle games',
         headings: /^(LinkedIn Puzzle Games|Today[’']s puzzles|Puzzle games|LinkedIn games|Giochi di LinkedIn|I rompicapi di oggi)$/i,
         has: 'a[href*="/games/"]',
         selector: '.games-module, [data-view-name*="games"]',
@@ -84,6 +85,7 @@
       {
         id: 'railAds',
         label: 'ad box',
+        title: 'Ad',
         // The tiny "Ad" label in the box's top corner.
         headings: /^(Ad|Ads|Annuncio|Anzeige|Publicité|Anuncio|Promoted)$/i,
         selector: '.ad-banner-container, section.ad-banner-container, [data-ad-banner], iframe[title="Advertisement" i]',
@@ -91,12 +93,14 @@
       {
         id: 'follow',
         label: '"Add to your feed"',
+        title: '“Add to your feed”',
         headings: /^(Add to your feed|Aggiungi al tuo feed)$/i,
         selector: '.feed-follows-module, [data-view-name="feed-follows-module"]',
       },
       {
         id: 'news',
         label: 'LinkedIn News',
+        title: 'LinkedIn News',
         headings: /^(LinkedIn News|LinkedIn Notizie)$/i,
         selector: '#feed-news-module, [data-view-name="news-module"], .news-module',
       },

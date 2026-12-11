@@ -8,18 +8,18 @@ see the [privacy policy](PRIVACY.md).
 DiffFilter is an independent project, not affiliated with or endorsed by LinkedIn.
 
 > [!NOTE]
-> Version 0.2, not on the Chrome Web Store yet. Install it from GitHub: see [Install](#install-chrome).
+> Version 0.3, not on the Chrome Web Store yet. Install it from GitHub: see [Install](#install-chrome).
 
 ## Features
 
 - **Keywords:** hide posts and comments that contain a word, a phrase, or a combination of words.
   Case and accents don't matter, and 𝗯𝗼𝗹𝗱 or 𝘪𝘵𝘢𝘭𝘪𝘤 look-alike letters are read as plain ones.
 - **People and pages:** hide posts and comments by someone without blocking, unfollowing or disconnecting.
-  They'll never know. Paste their profile or page address.
+  They'll never know. Click **Hide posts** on their profile or page, or paste their address (or just `jane-doe`) in the settings.
 - **Ads and boxes:** LinkedIn puzzle games, ad boxes, promoted posts, and optionally suggested posts,
   "Add to your feed" and LinkedIn News.
-- **Collapse or remove:** by default a hidden item shrinks to one line, *Hidden by DiffFilter for keyword “crypto”*,
-  with a **Show** button. Or turn on **Remove completely** and it's simply gone.
+- **Collapse or remove:** by default a hidden item shrinks to one line, like *Post hidden · mentions “crypto”*
+  or *Comment hidden · by Jane Doe*, with a **Show** button. Or turn on **Remove completely** and it's simply gone.
 - **Profile pictures off:** replace everyone's profile picture with a grey silhouette (and, if you want,
   company and school logos too).
 - **Stats, for fun:** how many posts, comments and boxes were hidden today, this week and since you installed it,
@@ -33,7 +33,8 @@ DiffFilter is an independent project, not affiliated with or endorsed by LinkedI
 
 Add rules one at a time in the settings. Each rule can hide posts, comments, or both, and works on its own:
 an item is hidden as soon as any rule matches. The settings show worked examples of each kind of rule, with sample
-posts marked *Hidden* or *Shown*, and a box to try a rule on your own text.
+posts marked *Hidden* or *Shown*, and a box to try a rule on your own text. Buttons under the field add the syntax
+for you: **Exact phrase**, **Starts with**, **And**, **Or**, **Not**.
 
 | Rule | Hides text that has |
 |---|---|
@@ -50,8 +51,9 @@ but not its comments, which are judged one by one. So a post isn't hidden becaus
 
 ### People and pages rules
 
-Paste the address of a profile or page (`linkedin.com/in/jane-doe`, `/company/acme`, `/showcase/…`, `/school/…`):
-open it on LinkedIn and copy the address bar. Names aren't accepted on purpose: there are too many namesakes.
+The quickest way: open their profile or page and click **Hide posts**, next to Follow and Message (click again to undo).
+Or, in the settings, paste their address (`linkedin.com/in/jane-doe`, `/company/acme`, `/showcase/…`, `/school/…`),
+the `/in/jane-doe` part, or just `jane-doe`. Display names aren't accepted on purpose: there are too many namesakes.
 
 A rule hides posts and comments by that person or page. It also hides posts where they're the one shown at the top
 ("Jane Doe likes this", reposts of their posts). It does *not* hide posts that just @mention them.
@@ -59,7 +61,7 @@ A rule hides posts and comments by that person or page. It also hides posts wher
 ## Where to find the settings
 
 - **More menu** (top bar, every page): **More → DiffFilter**.
-- **Home feed:** the small funnel counter right before **Select feed view**. It shows how many items on the page are hidden.
+- **Home feed:** the small funnel counter on the same line as **Select feed view**, at the left. It shows how many items on the page are hidden.
 - **Toolbar:** click the DiffFilter icon (pin it from Chrome's puzzle-piece menu).
 - Every collapsed line has a **⋯** button that opens the settings too.
 
@@ -116,8 +118,8 @@ No build step: plain JavaScript, Manifest V3. After editing a file, hit ↻ on t
 | `src/store.js` | Settings (`chrome.storage.sync`) and stats (`chrome.storage.local`), backup and restore. |
 | `src/scanner.js` | Finds posts, comments and boxes as LinkedIn adds them, collapses or removes the ones that match. |
 | `src/settings-ui.js` | The settings panel (Shadow DOM), used in the dialog on LinkedIn and on the options page. |
-| `src/illustrations.js` | The little SVG pictures in the settings. |
-| `src/nav.js` | The More menu item, the feed counter and the settings dialog. |
+| `src/illustrations.js` | The before/after pictures in the settings. |
+| `src/nav.js` | The More menu item, the feed counter, the profile **Hide posts** button and the settings dialog. |
 | `src/content.js`, `src/background.js`, `src/options.*` | Wiring: start-up, toolbar icon, options page. |
 
 **Something not hidden that should be?** LinkedIn serves two page structures in 2026: the older one with readable
@@ -131,7 +133,7 @@ class names and a newer one with hashed class names and `data-view-name` / `data
 node --test tests/*.test.js
 ```
 
-**End-to-end check** (loads the extension in Chromium on a mock LinkedIn page, [`tests/e2e/mock-feed.html`](tests/e2e/mock-feed.html)):
+**End-to-end check** (loads the extension in Chromium on mock LinkedIn pages, [`tests/e2e/mock-feed.html`](tests/e2e/mock-feed.html) and [`mock-profile.html`](tests/e2e/mock-profile.html)):
 
 ```sh
 npm install --no-save playwright && npx playwright install chromium
