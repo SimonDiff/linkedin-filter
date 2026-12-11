@@ -1,0 +1,132 @@
+// End-to-end check: loads the unpacked extension in Chromium, serves
+// mock-feed.html in place of www.linkedin.com, and checks what gets hidden.
+// Needs Playwright (not a dependency of the extension itself):
+//   npx playwright install chromium   (once)
+//   node tests/e2e/run.js [--shots <dir>]
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+const EXT = path.resolve(__dirname, '../..');
+const MOCK = fs.readFileSync(path.join(__dirname, 'mock-feed.html'), 'utf8');
+const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+
+(async () => {
+  const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'lf-')), {
+    headless: true,
+    channel: 'chromium', // the full browser: the headless shell can't load extensions
+    viewport: { width: 1200, height: 1100 },
+    deviceScaleFactor: shots ? 2 : 1,
+    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
+  });
+  await ctx.route('https://www.linkedin.com/**', (r) => r.fulfill({ contentType: 'text/html', body: MOCK }));
+  await ctx.route('https://media.licdn.com/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
+  const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+
+  await worker.evaluate(() => chrome.storage.sync.set({
+    keywords: [{ id: 'k1', value: 'crypto', scope: 'all', enabled: true }],
+    profiles: [{ id: 'p1', value: 'https://www.linkedin.com/in/spammy-guru/', scope: 'all', enabled: true }],
+  }));
+
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('https://www.linkedin.com/feed/');
+  await page.waitForSelector('[data-lf-state]');
+  await page.waitForTimeout(400);
+
+  const st = (sel) => page.$eval(sel, (el) => {
+    const host = el.closest('[data-lf-state]');
+    const bar = host && host.querySelector(':scope > .lf-bar');
+    return { state: host ? host.dataset.lfState : null, text: bar ? bar.shadowRoot.querySelector('.text').textContent : null };
+  });
+  const check = async (sel, state, text) => {
+    const s = await st(sel);
+    assert.equal(s.state, state, `${sel}: state ${s.state}`);
+    if (text) assert.match(s.text, text, `${sel}: ${s.text}`);
+    console.log('ok', sel, s.state || 'visible', s.text ? `· ${s.text}` : '');
+  };
+
+  await check('#p-crypto', 'collapsed', /keyword “crypto”/);
+  await check('#p-person', 'collapsed', /profile spammy-guru/);
+  await check('#p-ad', 'collapsed', /promoted post/);
+  await check('#p-ok p', null); // keyword only in a comment, person only @mentioned
+  await check('#c-crypto', 'collapsed', /keyword “crypto”/);
+  await check('#c-ok', null);
+  await check('#r-games', 'collapsed', /puzzle games/);
+  await check('#r-ad', 'collapsed', /Ad box/);
+  await check('#r-follow', null);
+  assert.equal(await page.$eval('#r-follow', (el) => !el.closest('[data-lf-state]')), true);
+
+  // The chip next to "Select feed view" shows the count.
+  const chip = await page.$eval('.lf-chip', (c) => c.shadowRoot.querySelector('button').textContent.trim());
+  assert.match(chip, /^6 hidden$/);
+  console.log('ok chip:', chip);
+  if (shots) await page.screenshot({ path: path.join(shots, 'collapsed.png') });
+
+  // Show / Hide.
+  await page.$eval('#p-crypto', (el) => el.closest('[data-lf-state]').querySelector('.lf-bar').shadowRoot.querySelector('.show').click());
+  await check('#p-crypto', 'revealed', /Showing a post hidden by/);
+  assert.equal(await page.isVisible('#p-crypto'), true);
+
+  // The "More" menu gets our item, which opens the settings.
+  await page.click('#more');
+  await page.waitForSelector('[data-lf-menu-item]');
+  const item = await page.$eval('[data-lf-menu-item]', (el) => ({ text: el.textContent.trim(), svg: !!el.querySelector('[data-lf-icon]'), href: el.getAttribute('href') }));
+  assert.deepEqual(item, { text: 'DiffFilter', svg: true, href: null });
+  console.log('ok menu item');
+  if (shots) await page.screenshot({ path: path.join(shots, 'menu.png'), clip: { x: 500, y: 0, width: 500, height: 260 } });
+  await page.click('[data-lf-menu-item]');
+  await page.waitForSelector('#lf-settings', { state: 'attached' });
+  assert.equal(await page.$eval('#more', (b) => b.getAttribute('aria-expanded')), 'false');
+  await page.waitForTimeout(2500); // stats are written every 2 s
+  const dialogText = await page.$eval('#lf-settings', (h) => h.shadowRoot.textContent);
+  assert.match(dialogText, /crypto/);
+  assert.match(dialogText, /spammy-guru/);
+  console.log('ok settings dialog');
+  if (shots) {
+    await page.reload();
+    await page.waitForSelector('[data-lf-state]');
+    await page.evaluate(() => globalThis.dispatchEvent(new Event('lf-noop')));
+    await page.click('#more');
+    await page.click('[data-lf-menu-item]');
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, 'settings.png') });
+  }
+
+  // Stats were recorded once per item (a reload doesn't count them again).
+  const stats = await worker.evaluate(() => chrome.storage.local.get('stats').then((r) => r.stats));
+  assert.equal(stats.total, 6, `stats total ${stats.total}`);
+  console.log('ok stats', JSON.stringify(Object.values(stats.days)[0]));
+
+  // Turning on "Add to your feed", avatar hiding and remove mode.
+  await worker.evaluate(async () => {
+    const { settings } = await chrome.storage.sync.get('settings');
+    await chrome.storage.sync.set({ settings: { ...(settings || {}), mode: 'remove', panels: { games: true, railAds: true, promoted: true, follow: true }, avatars: { people: true, logos: false } } });
+  });
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Escape');
+  await check('#p-crypto', 'removed');
+  await check('#r-follow', 'removed');
+  assert.equal(await page.isVisible('#p-crypto'), false);
+  const content = await page.$eval('#p-ok img', (img) => getComputedStyle(img).content);
+  assert.match(content, /^url\("data:image\/svg\+xml/);
+  console.log('ok remove mode and avatars');
+  if (shots) await page.screenshot({ path: path.join(shots, 'removed.png') });
+
+  // Pause: everything comes back.
+  await worker.evaluate(async () => {
+    const { settings } = await chrome.storage.sync.get('settings');
+    await chrome.storage.sync.set({ settings: { ...settings, enabled: false } });
+  });
+  await page.waitForTimeout(600);
+  assert.equal(await page.$$eval('[data-lf-state]', (els) => els.length), 0);
+  console.log('ok paused');
+
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  console.log('All e2e checks passed.');
+})().catch((e) => { console.error(e); process.exit(1); });

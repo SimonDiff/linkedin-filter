@@ -1,0 +1,122 @@
+// Everything that depends on LinkedIn's markup lives here, so when LinkedIn
+// ships a redesign this is the one file to update.
+//
+// LinkedIn serves two different page structures in 2026, depending on the
+// account: the older one with readable class names (.feed-shared-update-v2 …)
+// and a newer one with hashed class names, where the only stable handles are
+// data attributes (data-view-name, data-testid, componentkey) and visible text.
+// Every selector below covers both.
+(function (root) {
+  const CONFIG = {
+    name: 'DiffFilter',
+    fullName: 'DiffFilter for LinkedIn™',
+    repoUrl: 'https://github.com/SimonDiff/linkedin-filter',
+    authorUrl: 'https://www.linkedin.com/in/simondiff/',
+
+    // One feed post. When these nest, the outermost match is the post.
+    postSelector: [
+      '[data-testid="mainFeed"] > [data-virtualized-item]',
+      '[componentkey*="MAIN_FEED"] > [data-display-contents]',
+      '[data-view-name="feed-full-update"]',
+      '.feed-shared-update-v2',
+      'div[data-id^="urn:li:activity:"]',
+      'div[data-urn^="urn:li:activity:"]',
+      'div[data-urn^="urn:li:aggregate:"]',
+    ].join(','),
+
+    // One comment or reply. Replies nest inside their parent comment, and each
+    // is judged on its own.
+    commentSelector: [
+      '[data-view-name="comment-container"]',
+      'article.comments-comment-entity',
+      'article.comments-comment-item',
+      'article[data-id^="urn:li:comment"]',
+    ].join(','),
+
+    // Parts of a post that are not the post itself: its comments, the comment
+    // box, and buttons ("Like", "Comment", "…more"). Their text is ignored
+    // when matching keywords against the post.
+    postExclude: [
+      '[data-view-name="comment-container"]',
+      '.comments-comments-list',
+      '.comments-comment-box',
+      '.comments-comment-list__container',
+      '[contenteditable="true"]',
+      'button',
+      '.lf-bar',
+    ].join(','),
+
+    // The written text of a post or comment. Profile links inside it are
+    // @mentions, not the author, so they don't count for people rules.
+    bodySelector: [
+      '[data-view-name="feed-commentary"]',
+      '[data-view-name="comment-commentary"]',
+      '.update-components-text',
+      '.feed-shared-update-v2__description',
+      '.feed-shared-text',
+      '.comments-comment-item__main-content',
+      '.comments-comment-entity__content',
+    ].join(','),
+
+    // Links that point at a person, company, showcase page or school.
+    profileLinkSelector: 'a[href*="/in/"], a[href*="/company/"], a[href*="/showcase/"], a[href*="/school/"]',
+
+    // Small labels that mark a post as an ad or a suggestion. LinkedIn
+    // translates them, so a few languages are listed. Matched against short
+    // text leaves inside the post.
+    promotedLabel: /^(Promoted|Sponsored|Promosso|Sponsorizzato|Gesponsert|Anzeige|Sponsorisé|Post sponsorisé|Promocionado|Patrocinado|Promovido)( by .+)?$/i,
+    suggestedLabel: /^(Suggested|Recommended for you|Popular on LinkedIn|Suggerito|Consigliato per te)$/i,
+
+    // The right-hand column, where the puzzle games, "Add to your feed" and
+    // ad boxes live.
+    railSelector: 'aside[aria-label="Aside"], aside.scaffold-layout__aside, .scaffold-layout__aside',
+
+    // Right-rail modules, found by their heading text (the new page structure
+    // gives them no stable attribute) or by a selector.
+    panels: [
+      {
+        id: 'games',
+        label: 'LinkedIn puzzle games',
+        headings: /^(LinkedIn Puzzle Games|Today[’']s puzzles|Puzzle games|LinkedIn games|Giochi di LinkedIn|I rompicapi di oggi)$/i,
+        has: 'a[href*="/games/"]',
+        selector: '.games-module, [data-view-name*="games"]',
+      },
+      {
+        id: 'railAds',
+        label: 'Ad box',
+        // The tiny "Ad" label in the box's top corner.
+        headings: /^(Ad|Ads|Annuncio|Anzeige|Publicité|Anuncio|Promoted)$/i,
+        selector: '.ad-banner-container, section.ad-banner-container, [data-ad-banner], iframe[title="Advertisement" i]',
+      },
+      {
+        id: 'follow',
+        label: '"Add to your feed"',
+        headings: /^(Add to your feed|Aggiungi al tuo feed)$/i,
+        selector: '.feed-follows-module, [data-view-name="feed-follows-module"]',
+      },
+      {
+        id: 'news',
+        label: 'LinkedIn News',
+        headings: /^(LinkedIn News|LinkedIn Notizie)$/i,
+        selector: '#feed-news-module, [data-view-name="news-module"], .news-module',
+      },
+    ],
+
+    // The feed's sort control ("Select feed view: Most relevant first", or
+    // "Sort by: Top" on older pages). Our feed chip goes right before it.
+    feedViewLabel: /^(Select feed view|Sort by|Seleziona visualizzazione feed|Ordina per)\b/i,
+
+    // The global navigation's "More" button, whose menu gets our item.
+    navMoreLabel: /^(More|Altro|Mehr|Plus|Más)$/i,
+    navMenuSelector: '[role="menu"], [role="dialog"], [role="listbox"], .artdeco-dropdown__content--is-open, [data-testid*="menu" i], [data-testid*="popover" i]',
+
+    // Profile pictures and logos come from LinkedIn's image CDN with these
+    // words in their address, on every page structure.
+    avatarImage: 'img[src*="profile-displayphoto"], img[src*="profile-framedphoto"]',
+    logoImage: 'img[src*="company-logo"], img[src*="school-logo"]',
+
+    // Scan at most this often while LinkedIn is adding content (ms).
+    scanDelay: 200,
+  };
+  root.LF = Object.assign(root.LF || {}, { CONFIG });
+})(globalThis);

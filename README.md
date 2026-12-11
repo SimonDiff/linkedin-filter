@@ -1,2 +1,143 @@
-# linkedin-filter
-Browser extension to hide unwanted posts, comments, and panels on LinkedIn.
+# DiffFilter for LinkedIn™
+
+A Chrome extension that hides LinkedIn posts and comments you don't want to see: by keyword, by person or page,
+and the ads, puzzle games and boxes around the feed. Hidden things collapse into one line that says why,
+with a button to see them anyway, or disappear completely if you prefer. It collects no data:
+see the [privacy policy](PRIVACY.md).
+
+DiffFilter is an independent project, not affiliated with or endorsed by LinkedIn.
+
+> [!NOTE]
+> Version 0.1, not on the Chrome Web Store yet. Install it from GitHub: see [Install](#install-chrome).
+
+## Features
+
+- **Keywords:** hide posts and comments that contain a word, a phrase, or a combination of words.
+  Case and accents don't matter, and 𝗯𝗼𝗹𝗱 or 𝘪𝘵𝘢𝘭𝘪𝘤 look-alike letters are read as plain ones.
+- **People and pages:** hide posts and comments by someone without blocking, unfollowing or disconnecting.
+  They'll never know. Paste their profile or page address, or type their name.
+- **Ads and boxes:** LinkedIn puzzle games, ad boxes, promoted posts, and optionally suggested posts,
+  "Add to your feed" and LinkedIn News.
+- **Collapse or remove:** by default a hidden item shrinks to one line, *Hidden by DiffFilter for keyword “crypto”*,
+  with a **Show** button. Or turn on **Remove completely** and it's simply gone.
+- **Profile pictures off:** replace everyone's profile picture with a grey silhouette (and, if you want,
+  company and school logos too).
+- **Stats, for fun:** how many posts, comments and boxes were hidden today, this week and since you installed it,
+  a 14-day chart, and your top reasons. Kept in your browser; nothing leaves it.
+- **Settings inside LinkedIn:** a **DiffFilter** item in the top bar's **More** menu, and a small
+  "*12 hidden*" counter next to **Select feed view** on your home feed. Both open the settings on top of the page.
+  The toolbar icon does the same.
+- **Pause** everything with one switch.
+
+### Keyword rules
+
+Add rules one at a time in the settings. Each rule can hide posts, comments, or both.
+
+| Rule | Hides text that has |
+|---|---|
+| `crypto` | the word crypto, also `#crypto` (but not "cryptography") |
+| `"open to work"` | this exact phrase |
+| `crypto*` | words starting with crypto (cryptocurrency, cryptobro) |
+| `ai + hiring` | both words, anywhere |
+| `ai\|ml + hiring` | ai or ml, and hiring |
+| `hiring + -remote` | hiring, but not remote |
+| `/thought ?leader/` | a match for this regular expression |
+
+What counts as the text: everything in the post (author line, text, link previews, the post it reshares),
+but not its comments, which are judged one by one. So a post isn't hidden because someone commented "crypto" under it.
+
+### People and pages rules
+
+- **An address** (`linkedin.com/in/jane-doe`, `/company/acme`, `/showcase/…`, `/school/…`) hides posts and comments by
+  that person or page. It also hides posts where they're the one shown at the top: "Jane Doe likes this",
+  reposts of their posts. It does *not* hide posts that just @mention them.
+- **A name** (`Jane Doe`) matches the name shown on the post or comment. Handy for people whose
+  address you don't have, but anyone with the same name is hidden too.
+
+## Where to find the settings
+
+- **More menu** (top bar, every page): **More → DiffFilter**.
+- **Home feed:** the small funnel counter right before **Select feed view**. It shows how many items on the page are hidden.
+- **Toolbar:** click the DiffFilter icon (pin it from Chrome's puzzle-piece menu).
+- Every collapsed line has a **⋯** button that opens the settings too.
+
+## Install (Chrome)
+
+1. On this page, click the green **Code** button, then **Download ZIP**.
+2. Unzip it. You get a folder called `linkedin-filter-main`. Keep it somewhere permanent:
+   Chrome loads the extension from that folder, so deleting or moving it removes the extension.
+3. In Chrome, go to `chrome://extensions`.
+4. Turn on **Developer mode** (switch in the top right corner).
+5. Click **Load unpacked** and select the `linkedin-filter-main` folder (the one that contains `manifest.json`).
+6. Open LinkedIn, or reload any LinkedIn tab that was already open.
+
+**To update:** download the ZIP again, replace the old folder with the new one, then click the ↻ reload icon on the
+extension's card in `chrome://extensions` and reload LinkedIn. Your settings and stats stay.
+
+## Your data
+
+- Settings and rules live in Chrome's synced extension storage, so they follow you to other computers
+  where you're signed in to Chrome. No account, no server.
+- Stats live in Chrome's local extension storage, on this computer only.
+- **Save backup file** in the settings downloads everything as a JSON file; **Restore backup** loads one back.
+
+Details in the [privacy policy](PRIVACY.md).
+
+## Roadmap
+
+- "Hide posts by this person" right from a post's **⋯** menu.
+- Chrome Web Store listing.
+- Other browsers.
+
+Ideas welcome, see below.
+
+## Feedback, bugs and feature requests
+
+- Email [hello@simondiff.com](mailto:hello@simondiff.com),
+- Open an [issue on GitHub](https://github.com/SimonDiff/linkedin-filter/issues), or
+- Send me a DM on [LinkedIn](https://www.linkedin.com/in/simondiff/).
+
+Want to contribute code? See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+LinkedIn changes its page often, so sometimes something that should be hidden isn't, or the More menu item goes missing:
+that's the most useful thing to report. Say which page it was on and add a screenshot if you can.
+
+## For developers
+
+No build step: plain JavaScript, Manifest V3. After editing a file, hit ↻ on the extension's card and reload LinkedIn.
+
+| File | What it does |
+|---|---|
+| `src/config.js` | Every LinkedIn selector and label: posts, comments, right-rail boxes, the More menu, the feed view control. |
+| `src/rules.js` | Rule engine: parses keyword and people rules, matches them. Pure functions, no DOM. |
+| `src/stats.js` | Stats counting and summaries. Pure functions, no DOM. |
+| `src/store.js` | Settings (`chrome.storage.sync`) and stats (`chrome.storage.local`), backup and restore. |
+| `src/scanner.js` | Finds posts, comments and boxes as LinkedIn adds them, collapses or removes the ones that match. |
+| `src/settings-ui.js` | The settings panel (Shadow DOM), used in the dialog on LinkedIn and on the options page. |
+| `src/nav.js` | The More menu item, the feed counter and the settings dialog. |
+| `src/content.js`, `src/background.js`, `src/options.*` | Wiring: start-up, toolbar icon, options page. |
+
+**Something not hidden that should be?** LinkedIn serves two page structures in 2026: the older one with readable
+class names and a newer one with hashed class names and `data-view-name` / `data-testid` / `componentkey` attributes.
+`src/config.js` covers both. The extension logs to the DevTools console at the **Verbose** level, prefixed `[LF]`
+(type `[LF]` in the console filter): every hidden item is logged with its element, so you can see what was matched.
+
+**Tests:**
+
+```sh
+node --test tests/*.test.js
+```
+
+**End-to-end check** (loads the extension in Chromium on a mock LinkedIn page, [`tests/e2e/mock-feed.html`](tests/e2e/mock-feed.html)):
+
+```sh
+npm install --no-save playwright && npx playwright install chromium
+node tests/e2e/run.js
+```
+
+**Packaging for the Chrome Web Store:** `./scripts/package.sh` builds `dist/difffilter-<version>.zip` with only the
+files the extension needs (manifest, icons, `src/`, license).
+
+## License
+
+[MIT](LICENSE) © Simon Diff
