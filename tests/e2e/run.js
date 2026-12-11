@@ -35,12 +35,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('https://www.linkedin.com/feed/');
-  await page.waitForSelector('[data-lf-state]');
+  await page.waitForSelector('[data-lf-state]', { state: 'attached' });
   await page.waitForTimeout(400);
 
   const st = (sel) => page.$eval(sel, (el) => {
     const host = el.closest('[data-lf-state]');
-    const bar = host && host.querySelector(':scope > .lf-bar');
+    // The bar sits right before the hidden box, never inside it (no box in a box).
+    const bar = host && host.previousElementSibling && host.previousElementSibling.classList.contains('lf-bar') ? host.previousElementSibling : null;
+    if (host && host.querySelector('.lf-bar')) throw new Error('bar inside the hidden box');
     return { state: host ? host.dataset.lfState : null, text: bar ? bar.shadowRoot.querySelector('.text').textContent : null };
   });
   const check = async (sel, state, text) => {
@@ -57,9 +59,20 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await check('#c-crypto', 'collapsed', /keyword “crypto”/);
   await check('#c-ok', null);
   await check('#r-games', 'collapsed', /puzzle games/);
-  await check('#r-ad', 'collapsed', /Ad box/);
+  await check('#r-ad', 'collapsed', /ad box/);
   await check('#r-follow', null);
   assert.equal(await page.$eval('#r-follow', (el) => !el.closest('[data-lf-state]')), true);
+
+  // Nothing keeps changing once things are hidden (the ad box used to flicker
+  // between three states forever).
+  const flips = await page.evaluate(() => new Promise((done) => {
+    let n = 0;
+    const mo = new MutationObserver((ms) => { n += ms.filter((m) => m.attributeName === 'data-lf-state' || m.type === 'childList').length; });
+    mo.observe(document.querySelector('aside'), { attributes: true, childList: true, subtree: true });
+    setTimeout(() => { mo.disconnect(); done(n); }, 1500);
+  }));
+  assert.equal(flips, 0, `rail kept changing: ${flips} mutations`);
+  console.log('ok rail is stable');
 
   // The chip next to "Select feed view" shows the count.
   const chip = await page.$eval('.lf-chip', (c) => c.shadowRoot.querySelector('button').textContent.trim());
@@ -68,7 +81,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   if (shots) await page.screenshot({ path: path.join(shots, 'collapsed.png') });
 
   // Show / Hide.
-  await page.$eval('#p-crypto', (el) => el.closest('[data-lf-state]').querySelector('.lf-bar').shadowRoot.querySelector('.show').click());
+  await page.$eval('#p-crypto', (el) => el.closest('[data-lf-state]').previousElementSibling.shadowRoot.querySelector('.show').click());
   await check('#p-crypto', 'revealed', /Showing a post hidden by/);
   assert.equal(await page.isVisible('#p-crypto'), true);
 
@@ -89,7 +102,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   console.log('ok settings dialog');
   if (shots) {
     await page.reload();
-    await page.waitForSelector('[data-lf-state]');
+    await page.waitForSelector('[data-lf-state]', { state: 'attached' });
     await page.evaluate(() => globalThis.dispatchEvent(new Event('lf-noop')));
     await page.click('#more');
     await page.click('[data-lf-menu-item]');

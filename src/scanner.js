@@ -26,8 +26,7 @@
   const prefixed = (prefix, list) => list.split(',').map((s) => `${prefix} ${s.trim()}`).join(',\n');
 
   const CSS = `
-    [data-lf-state="collapsed"] > :not(.lf-bar) { display: none !important; }
-    [data-lf-state="removed"] { display: none !important; }
+    [data-lf-state="collapsed"], [data-lf-state="removed"] { display: none !important; }
     .lf-bar { display: block; }
     ${prefixed('html[data-lf-avatars~="people"]', CONFIG.avatarImage)} { content: ${SILHOUETTE} !important; }
     ${prefixed('html[data-lf-avatars~="logos"]', CONFIG.logoImage)} { content: ${LOGO} !important; }
@@ -157,7 +156,10 @@
         }
         if (panel.has) hits.push(...rail.querySelectorAll(panel.has));
         for (const n of hits) {
-          const mod = moduleFor(n, rail);
+          // Once a module is hidden, keep it: measuring it again while it's
+          // collapsed would pick a different box, and the two would take
+          // turns being hidden forever.
+          const mod = n.closest('[data-lf-kind="panel"]') || moduleFor(n, rail);
           // Skip modules inside one we already have.
           if (mod && ![...found.keys()].some((m) => m.contains(mod))) found.set(mod, panel);
         }
@@ -218,33 +220,71 @@
     return host;
   }
 
+  // The box to hide for an item: the item itself, or the outermost wrapper
+  // that holds nothing else (often that wrapper draws the white card). The
+  // collapsed line goes right before it, so it replaces the whole card
+  // instead of sitting inside it as a box in a box.
+  const STOP = 'main, aside, body, [data-testid="mainFeed"], [componentkey*="MAIN_FEED"]';
+  function slotFor(el) {
+    let s = el;
+    for (let i = 0; i < 6; i++) {
+      const p = s.parentElement;
+      if (!p || p.matches(STOP)) break;
+      const kids = [...p.children].filter((c) => !c.classList.contains('lf-bar') && c.tagName !== 'STYLE' && c.tagName !== 'SCRIPT');
+      if (kids.length !== 1) break;
+      s = p;
+    }
+    return s;
+  }
+
+  const bars = new WeakMap(); // item -> { bar, slot }
+
+  function clearItem(el) {
+    const b = bars.get(el);
+    if (b) {
+      b.bar.remove();
+      delete b.slot.dataset.lfState;
+      bars.delete(el);
+    }
+    delete el.dataset.lfState;
+    delete el.dataset.lfKind;
+  }
+
   function apply(el, st) {
-    let bar = [...el.children].find((c) => c.classList.contains('lf-bar'));
-    if (!st.hit || !settings.enabled) {
-      if (bar) bar.remove();
-      delete el.dataset.lfState;
-      delete el.dataset.lfKind;
-      return;
-    }
+    if (!st.hit || !settings.enabled) { clearItem(el); return; }
     el.dataset.lfKind = st.kind;
+    let b = bars.get(el);
+    const slot = (b && b.slot.isConnected && b.slot.contains(el)) ? b.slot : slotFor(el);
+    if (b && b.slot !== slot) { delete b.slot.dataset.lfState; b.bar.remove(); b = null; }
+    if (!b) { b = { bar: makeBar(el, st.kind), slot }; bars.set(el, b); }
     if (settings.mode === 'remove') {
-      if (bar) bar.remove();
-      el.dataset.lfState = 'removed';
+      b.bar.remove();
+      slot.dataset.lfState = 'removed';
       return;
     }
-    if (!bar) bar = makeBar(el, st.kind);
-    if (el.firstChild !== bar) el.prepend(bar);
+    const bar = b.bar;
+    bar.lfTarget = slot;
+    if (slot.previousSibling !== bar) slot.before(bar);
     const sr = bar.shadowRoot;
     const what = { post: 'post', comment: 'comment', panel: 'panel' }[st.kind];
     const text = sr.querySelector('.text');
     text.textContent = '';
-    const b = document.createElement('b');
-    b.textContent = st.revealed ? `Showing a ${what} hidden by ${CONFIG.name}` : `Hidden by ${CONFIG.name}`;
-    text.append(b, ` for ${st.hit.label}`);
-    text.title = `${b.textContent} for ${st.hit.label}`;
+    const strong = document.createElement('b');
+    strong.textContent = st.revealed ? `Showing a ${what} hidden by ${CONFIG.name}` : `Hidden by ${CONFIG.name}`;
+    text.append(strong, ` for ${st.hit.label}`);
+    text.title = `${strong.textContent} for ${st.hit.label}`;
     sr.querySelector('.show').textContent = st.revealed ? 'Hide' : 'Show';
     sr.querySelector('.bar').classList.toggle('revealed', !!st.revealed && st.kind !== 'comment');
-    el.dataset.lfState = st.revealed ? 'revealed' : 'collapsed';
+    slot.dataset.lfState = st.revealed ? 'revealed' : 'collapsed';
+  }
+
+  // Bars whose item LinkedIn removed or moved.
+  function sweepBars() {
+    for (const bar of document.querySelectorAll('.lf-bar')) {
+      const t = bar.lfTarget;
+      if (!t || !t.isConnected) bar.remove();
+      else if (bar.nextSibling !== t && t.dataset.lfState && t.dataset.lfState !== 'removed') t.before(bar);
+    }
   }
 
   function handle(el, kind, panelHit) {
@@ -288,13 +328,14 @@
         apply(el, { hit: null });
       }
     }
+    sweepBars();
     const n = count();
     for (const fn of countListeners) fn(n);
   }
 
   // How many items on this page are hidden right now.
   function count() {
-    return document.querySelectorAll('[data-lf-state="collapsed"], [data-lf-state="removed"], [data-lf-state="revealed"]').length;
+    return document.querySelectorAll('[data-lf-kind]').length;
   }
 
   let timer = null;
