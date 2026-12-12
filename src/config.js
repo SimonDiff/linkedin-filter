@@ -33,6 +33,17 @@
       'article[data-id^="urn:li:comment"]',
     ].join(','),
 
+    // A post's comment section (the list, the comment box, "See more
+    // comments"). When a post is hidden, a comment section next to it in the
+    // same card is hidden with it.
+    commentsAreaSelector: [
+      '[data-view-name*="comment"]',
+      '.comments-comments-list',
+      '.comments-comment-box',
+      '.comments-comment-list__container',
+      '.feed-shared-update-v2__comments-container',
+    ].join(','),
+
     // Parts of a post that are not the post itself: its comments, the comment
     // box, and buttons ("Like", "Comment", "…more"). Their text is ignored
     // when matching keywords against the post.

@@ -378,17 +378,28 @@
   // collapsed line goes right before it, so it replaces the whole card
   // instead of sitting inside it as a box in a box.
   const STOP = 'main, aside, body, [data-testid="mainFeed"], [componentkey*="MAIN_FEED"]';
-  function slotFor(el) {
+  // A post's comments sometimes sit next to it in the card rather than inside
+  // it. Hiding the post hides them too, so the card goes up to the post's
+  // own box plus its comment section (never another post).
+  const COMMENTS_AREA = `${COMMENT},${CONFIG.commentsAreaSelector}`;
+  const ignorable = (c) => c.classList.contains('lf-bar') || c.tagName === 'STYLE' || c.tagName === 'SCRIPT';
+  const isCommentsPart = (c) => !c.matches(POST) && !c.querySelector(POST) && (c.matches(COMMENTS_AREA) || !!c.querySelector(COMMENTS_AREA));
+  const isEmpty = (c) => !c.textContent.trim() && !c.querySelector('img, video');
+
+  function slotFor(el, kind) {
     let s = el;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       const p = s.parentElement;
       if (!p || p.matches(STOP)) break;
-      const kids = [...p.children].filter((c) => !c.classList.contains('lf-bar') && c.tagName !== 'STYLE' && c.tagName !== 'SCRIPT');
-      if (kids.length !== 1) break;
+      const others = [...p.children].filter((c) => c !== s && !ignorable(c));
+      const ok = !others.length
+        || (kind === 'post' && others.some(isCommentsPart) && others.every((c) => isCommentsPart(c) || isEmpty(c)));
+      if (!ok) break;
       s = p;
     }
     return s;
   }
+
 
   const bars = new WeakMap(); // item -> { bar, slot }
 
@@ -407,7 +418,7 @@
     if (!st.hit || !settings.enabled) { clearItem(el); return; }
     el.dataset.lfKind = st.kind;
     let b = bars.get(el);
-    const slot = (b && b.slot.isConnected && b.slot.contains(el)) ? b.slot : slotFor(el);
+    const slot = slotFor(el, st.kind); // again each time: comments can load after the post
     if (b && b.slot !== slot) { delete b.slot.dataset.lfState; b.bar.remove(); b = null; }
     if (!b) { b = { bar: makeBar(el, st.kind), slot }; bars.set(el, b); }
     if (settings.mode === 'remove') {

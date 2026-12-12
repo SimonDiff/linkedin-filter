@@ -68,6 +68,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await check('#p-ok p', null); // keyword only in a comment, person only @mentioned
   await check('#c-crypto', 'collapsed', /^Comment hidden · mentions “crypto”$/);
   await check('#c-ok', null);
+  // A post whose comments sit next to it in the card: they go with it.
+  await check('#p-it', 'collapsed', /mentions “crypto”/);
+  assert.equal(await page.isVisible('#c-it'), false, 'comments of a hidden post are hidden too');
+  assert.equal(await page.$eval('#card-it', (c) => c.closest('[data-lf-state]').dataset.lfState), 'collapsed');
   await check('#r-games', 'collapsed', /^Puzzle games hidden$/);
   await check('#r-ad', 'collapsed', /^Ad hidden$/);
   await check('#r-follow', null);
@@ -86,7 +90,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // The chip next to "Select feed view" shows the count.
   const chip = await page.$eval('.lf-chip', (c) => c.shadowRoot.querySelector('button').textContent.trim());
-  assert.match(chip, /^6 hidden$/);
+  assert.match(chip, /^7 hidden$/);
   // On the same line as "Select feed view", at the left.
   const [chipBox, ctlBox] = await page.evaluate(() => [document.querySelector('.lf-chip'), [...document.querySelectorAll('main button')].find((b) => /Select feed view/.test(b.textContent))].map((e) => e.getBoundingClientRect().toJSON()));
   assert.ok(Math.abs((chipBox.top + chipBox.height / 2) - (ctlBox.top + ctlBox.height / 2)) < 3, 'chip not on the same line');
@@ -138,7 +142,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // Stats were recorded once per item (a reload doesn't count them again).
   const stats = await worker.evaluate(() => chrome.storage.local.get('stats').then((r) => r.stats));
-  assert.equal(stats.total, 6, `stats total ${stats.total}`);
+  assert.equal(stats.total, 7, `stats total ${stats.total}`);
   console.log('ok stats', JSON.stringify(Object.values(stats.days)[0]));
 
   // Turning on "Add to your feed", avatar hiding and remove mode.
