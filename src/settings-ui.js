@@ -50,7 +50,9 @@
     code { font: 12px/1.3 ui-monospace, Menlo, Consolas, monospace; background: rgba(0,0,0,.05); padding: 2px 5px; border-radius: 4px; color: rgba(0,0,0,.85); }
 
     /* Switch, like LinkedIn's own toggles. */
-    .switch { position: relative; display: inline-flex; flex: none; cursor: pointer; }
+    .switch { position: relative; display: inline-flex; align-items: center; gap: 8px; flex: none; cursor: pointer; }
+    .switch-box { position: relative; display: inline-flex; }
+    .switch-text { font-size: 14px; font-weight: 600; color: rgba(0,0,0,.75); white-space: nowrap; }
     .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
     .switch .track { width: 40px; height: 24px; border-radius: 12px; background: rgba(0,0,0,.25); transition: background .15s; position: relative; }
     .switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
@@ -343,10 +345,13 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function toggle(checked, onchange, label, small) {
-    return h('label', { class: `switch${small ? ' small' : ''}`, title: label, onclick: (e) => e.stopPropagation() },
-      h('input', { type: 'checkbox', role: 'switch', checked, 'aria-label': label, onchange: (e) => onchange(e.target.checked) }),
-      h('span', { class: 'track' }));
+  // `text`, when given, is shown next to the switch (and is then its label).
+  function toggle(checked, onchange, label, small, text) {
+    return h('label', { class: `switch${small ? ' small' : ''}${text ? ' labelled' : ''}`, title: label, onclick: (e) => e.stopPropagation() },
+      text ? h('span', { class: 'switch-text' }, text) : null,
+      h('span', { class: 'switch-box' },
+        h('input', { type: 'checkbox', role: 'switch', checked, 'aria-label': text || label, onchange: (e) => onchange(e.target.checked) }),
+        h('span', { class: 'track' })));
   }
 
   const ICON_PERSON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4.5-7 8-7s7 2 8 7z"/></svg>';
@@ -567,7 +572,7 @@
     }
 
     function syncSection() {
-      return h('section', {},
+      return h('section', { class: 'keep' },
         h('h2', {}, 'Sync'),
         h('div', { class: 'rows' },
           switchRow('Sync with your other computers', syncOn
@@ -594,7 +599,7 @@
             : stats.devices > 1
             ? `Added up from ${stats.devices} computers through Chrome sync. Nothing is sent anywhere else.`
             : 'Synced to your other computers by Chrome, like your rules. Nothing is sent anywhere else.')),
-          toggle(settings.trackStats, (on) => save((s) => { s.trackStats = on; }), 'Count what gets hidden')),
+          toggle(settings.trackStats, (on) => save((s) => { s.trackStats = on; }), 'Count what gets hidden', false, 'Count')),
         settings.trackStats ? [
           h('div', { class: 'tiles' },
             h('div', { class: 'tile' }, h('b', {}, sum.today.toLocaleString()), h('span', {}, 'hidden today')),
@@ -649,10 +654,12 @@
           h('div', { class: 'title' },
             h('h1', {}, CONFIG.name),
             h('div', { class: 'status' }, settings.enabled ? h('b', {}, 'Filtering is on') : h('b', { class: 'off' }, 'Paused: nothing is hidden'))),
-          toggle(settings.enabled, (on) => save((s) => { s.enabled = on; }), settings.enabled ? 'Pause filtering' : 'Turn filtering on'),
+          toggle(settings.enabled, (on) => save((s) => { s.enabled = on; }), settings.enabled ? 'Pause filtering' : 'Turn filtering on', false, 'Filtering'),
           opts.onClose ? h('button', { class: 'close', type: 'button', 'aria-label': 'Close', onclick: opts.onClose },
             h('span', { html: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M13.42 12L20 18.58 18.58 20 12 13.42 5.42 20 4 18.58 10.58 12 4 5.42 5.42 4 12 10.58 18.58 4 20 5.42z"/></svg>' })) : null),
         h('div', { class: `body${settings.enabled ? '' : ' paused'}` },
+          syncSection(),
+
           h('section', {},
             h('h2', {}, 'When something is hidden'),
             h('p', { class: 'hint' }, 'Applies to posts, comments and boxes alike.'),
@@ -699,7 +706,6 @@
               optionCard('Profile pictures', 'Everyone’s, yours included.', P.avatars, !!settings.avatars.people, (on) => save((s) => { s.avatars.people = on; })),
               optionCard('Company and school logos', 'Page logos.', P.logos, !!settings.avatars.logos, (on) => save((s) => { s.avatars.logos = on; })))),
 
-          syncSection(),
           statsSection()),
         h('footer', {}, `${CONFIG.fullName} v${store.version()} · free and open source · `,
           h('a', { href: CONFIG.repoUrl, target: '_blank', rel: 'noopener' }, 'GitHub'), ' · ',
