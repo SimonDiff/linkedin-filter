@@ -263,6 +263,9 @@
 
   const SCOPES = [['all', 'Posts and comments'], ['posts', 'Posts only'], ['comments', 'Comments only']];
   const scopeLabel = (s) => (SCOPES.find(([k]) => k === s) || SCOPES[0])[1];
+  // For people and pages: what they wrote, what mentions them, or both.
+  const MATCHES = [['by', 'Posts and comments by them', 'By them'], ['mentions', 'Posts and comments that mention them', 'Mentioning them'], ['both', 'Both', 'By or mentioning them']];
+  const matchLabel = (m) => (MATCHES.find(([k]) => k === m) || MATCHES[0])[2];
 
   // Languages Chrome's detector knows well, most used on LinkedIn first.
   const LANGUAGES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'nl', 'pl', 'tr', 'ru', 'uk', 'ar', 'hi', 'zh', 'ja', 'ko', 'id', 'sv', 'da', 'no', 'fi', 'cs', 'ro', 'el', 'hu', 'he', 'vi', 'th'];
@@ -412,7 +415,9 @@
         return h('li', { class: `rule${r.enabled === false ? ' off' : ''}` },
           kind === 'profile' ? h('span', { class: `who${isPage ? ' page' : ''}`, html: isPage ? ICON_PAGE : ICON_PERSON }) : null,
           h('span', { class: 'v', title: r.value }, label, parsed.ok ? null : h('span', { class: 'bad' }, parsed.error)),
-          h('span', { class: 'chip' }, scopeLabel(r.scope)),
+          h('span', { class: 'chip' }, kind === 'profile'
+            ? [matchLabel(r.match), r.scope && r.scope !== 'all' ? ` · ${scopeLabel(r.scope).toLowerCase()}` : '']
+            : scopeLabel(r.scope)),
           settings.trackStats ? h('span', { class: 'n', title: 'Items hidden by this rule' }, `${n} hidden`) : null,
           toggle(r.enabled !== false, (on) => save((s) => { s[listKey].find((x) => x.id === r.id).enabled = on; }), `Turn ${r.value} on or off`, true),
           h('button', {
@@ -425,7 +430,9 @@
 
     function adder(listKey, kind, placeholder) {
       const input = h('input', { type: 'text', placeholder, 'aria-label': placeholder, spellcheck: 'false' });
-      const scope = h('select', { 'aria-label': 'Where' }, SCOPES.map(([k, l]) => h('option', { value: k }, l)));
+      const scope = kind === 'profile'
+        ? h('select', { 'aria-label': 'What to hide' }, MATCHES.map(([k, l]) => h('option', { value: k }, l)))
+        : h('select', { 'aria-label': 'Where' }, SCOPES.map(([k, l]) => h('option', { value: k }, l)));
       const note = h('div', { class: 'msg preview' });
       // Live check while typing: what it will hide, or what's wrong.
       const check = (strict) => {
@@ -446,7 +453,10 @@
         if (!input.value.trim()) { input.focus(); return; }
         if (!check(true)) return;
         const value = input.value.trim();
-        save((s) => { s[listKey] = [...s[listKey], { id: store.newId(), value, scope: scope.value, enabled: true }]; });
+        const rule = kind === 'profile'
+          ? { id: store.newId(), value, scope: 'all', match: scope.value, enabled: true }
+          : { id: store.newId(), value, scope: scope.value, enabled: true };
+        save((s) => { s[listKey] = [...s[listKey], rule]; });
       };
       input.addEventListener('input', () => check(false));
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
@@ -709,7 +719,7 @@
         case 'people': return [
           h('section', {},
             h('h2', {}, 'People and pages'),
-            h('p', { class: 'hint' }, 'Hide everything someone posts or comments, without blocking or unfollowing them. They won’t know. ',
+            h('p', { class: 'hint' }, 'Hide what someone posts or comments, what mentions them, or both, without blocking or unfollowing them. They won’t know. ',
               'Paste their profile or page address, ', h('code', {}, '/in/jane-doe'), ', or just ', h('code', {}, 'jane-doe'), '. ',
               'Or use the ', h('b', {}, 'Hide posts'), ' button on their profile.'),
             adder('profiles', 'profile', 'linkedin.com/in/jane-doe, or jane-doe'),

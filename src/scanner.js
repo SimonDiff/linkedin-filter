@@ -81,6 +81,17 @@
     return out;
   }
 
+  // People and pages @mentioned in the written text (outside the excluded parts).
+  function mentionsIn(el, exclude) {
+    const out = [];
+    for (const a of el.querySelectorAll(CONFIG.profileLinkSelector)) {
+      if (excluded(a, el, exclude) || !a.closest(CONFIG.bodySelector) || !el.contains(a.closest(CONFIG.bodySelector))) continue;
+      const key = R.profileKey(a.getAttribute('href'));
+      if (key) out.push({ key, name: (a.textContent || '').trim() });
+    }
+    return out;
+  }
+
   // True if a short text leaf (no child elements) in `el` matches `re`.
   function hasLabel(el, re, exclude) {
     for (const n of el.querySelectorAll('span, p, a, div, li, h2, h3, h4')) {
@@ -201,7 +212,7 @@
   // What the rules look at: text, authors, and (only when a rule needs them)
   // the written text, its language and the author's badges.
   function readItem(el, kind, exclude) {
-    const item = { kind, text: ownText(el, exclude), profiles: profilesIn(el, exclude) };
+    const item = { kind, text: ownText(el, exclude), profiles: profilesIn(el, exclude), mentions: mentionsIn(el, exclude) };
     if (needs.body || needs.lang) item.body = bodyText(el, exclude);
     if (needs.lang) {
       item.lang = languageOf(el, item.body || item.text);
@@ -258,9 +269,10 @@
     if (rule.type === 'language') return item.lang ? `in ${R.languageName(item.lang)}` : 'in another language';
     if (rule.type === 'profile') {
       const key = R.parseProfile(rule.value).key;
-      const named = (item.profiles || []).find((p) => p.key === key && p.name);
+      const by = (rule.match || 'by') !== 'mentions' && (item.profiles || []).some((p) => p.key === key);
+      const named = (by ? item.profiles : item.mentions || []).find((p) => p.key === key && p.name);
       const name = named ? named.name.split(/[•·\n|]/)[0].replace(/\s+/g, ' ').trim().slice(0, 40) : '';
-      return `by ${name || key.split('/')[1]}`;
+      return `${by ? 'by' : 'mentions'} ${name || key.split('/')[1]}`;
     }
     const v = String(rule.value).trim();
     return /^"?[^"+|*/-]+"?$/.test(v) ? `mentions “${v.replace(/"/g, '')}”` : `matches “${v}”`;

@@ -235,6 +235,29 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.notEqual(await page.$eval('#badge-premium', (b) => getComputedStyle(b).display), 'none');
   console.log('ok languages, emojis, badges');
 
+  // People rules can also hide posts that @mention them.
+  const setMatch = (match) => worker.evaluate(async (match) => {
+    const { profiles } = await chrome.storage.sync.get('profiles');
+    await chrome.storage.sync.set({ profiles: profiles.map((p) => (p.value.includes('spammy-guru') ? { ...p, match } : p)) });
+  }, match);
+  const okState = () => page.$eval('#p-ok', (el) => {
+    const host = el.closest('[data-lf-state]');
+    const bar = host && host.previousElementSibling;
+    return host ? `${host.dataset.lfState} · ${bar.shadowRoot.querySelector('.text').textContent}` : 'visible';
+  });
+  await setMatch('both');
+  await page.waitForTimeout(800);
+  assert.equal(await okState(), 'collapsed · Post hidden · mentions Growth Guru');
+  await check('#p-person', 'collapsed', /^Post hidden · by Growth Guru$/); // still by them
+  await setMatch('mentions');
+  await page.waitForTimeout(800);
+  await check('#p-person', null);
+  assert.equal(await okState(), 'collapsed · Post hidden · mentions Growth Guru');
+  await setMatch('by');
+  await page.waitForTimeout(800);
+  assert.equal(await okState(), 'visible');
+  console.log('ok people: by them, mentioning them');
+
   // AI images: a grey box in place of the image, or the whole post hidden.
   await check('#p-ai', null);
   await setOpts({ aiImages: { mode: 'image' } });

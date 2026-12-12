@@ -149,3 +149,15 @@ test('AI image rule hides the post only in "post" mode', () => {
   assert.equal(R.describe(R.evaluate({ kind: 'post', text: 'x', aiImage: true }, c)), 'AI image');
   assert.equal(R.evaluate({ kind: 'post', text: 'x', aiImage: false }, c), null);
 });
+
+test('people rules: by them, mentioning them, or both', () => {
+  const item = (by, men) => ({ kind: 'post', text: 'x', profiles: by.map((key) => ({ key })), mentions: men.map((key) => ({ key })) });
+  const rule = (match) => R.compile({ profiles: [{ id: 'p', value: 'jane-doe', match }] });
+  assert.ok(R.evaluate(item(['in/jane-doe'], []), rule('by')));
+  assert.equal(R.evaluate(item([], ['in/jane-doe']), rule('by')), null);
+  assert.equal(R.evaluate(item([], ['in/jane-doe']), rule(undefined)), null, 'older rules: by them');
+  assert.ok(R.evaluate(item([], ['in/jane-doe']), rule('mentions')));
+  assert.equal(R.evaluate(item(['in/jane-doe'], []), rule('mentions')), null);
+  assert.ok(R.evaluate(item(['in/jane-doe'], []), rule('both')));
+  assert.ok(R.evaluate(item([], ['in/jane-doe']), rule('both')));
+});
