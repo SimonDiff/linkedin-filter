@@ -20,6 +20,8 @@ DiffFilter is an independent project, not affiliated with or endorsed by LinkedI
   built-in language detector does the guessing, offline.
 - **Badges:** hide posts and comments by Premium members, Creators or Influencers (each on its own), or keep the
   posts and just hide the badges.
+- **AI images:** images LinkedIn marks with the **CR** (Content Credentials) badge can turn into a grey
+  "AI-generated image hidden" box (click to see it), or hide their whole post.
 - **Emojis:** hide posts and comments with any emoji, or with more than a number you choose.
 - **Ads and boxes:** LinkedIn puzzle games, ad boxes, promoted posts, and optionally suggested posts,
   "Add to your feed" and LinkedIn News.

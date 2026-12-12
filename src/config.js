@@ -88,6 +88,20 @@
       },
     },
 
+    // LinkedIn's Content Credentials "CR" badge, shown on images whose C2PA
+    // data says they were made or edited with AI. Not checked on the live site
+    // yet: matched by its accessible name or icon name.
+    aiImageMarker: [
+      '[aria-label*="Content Credentials" i]',
+      '[aria-label*="Content credential" i]',
+      '[title*="Content Credentials" i]',
+      'img[alt*="Content Credentials" i]',
+      'li-icon[type*="content-credential" i]',
+      '[data-test-icon*="content-credential" i]',
+      '[data-view-name*="content-credential" i]',
+      '[class*="content-credential" i]',
+    ].join(','),
+
     // The right-hand column, where the puzzle games, "Add to your feed" and
     // ad boxes live.
     railSelector: 'aside[aria-label="Aside"], aside.scaffold-layout__aside, .scaffold-layout__aside',

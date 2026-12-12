@@ -17,9 +17,10 @@
     badges: { premium: false, creator: false, influencer: false, icons: false },
     language: { mode: 'off', langs: [] }, // mode: 'off' | 'only' (show only these) | 'hide' (hide these)
     emoji: { mode: 'off', max: 3 }, // mode: 'off' | 'any' | 'more' (more than max)
+    aiImages: { mode: 'off' }, // images with the Content Credentials badge: 'off' | 'image' (grey placeholder) | 'post' (hide the post)
     trackStats: true,
   };
-  const NESTED = ['panels', 'avatars', 'badges', 'language', 'emoji'];
+  const NESTED = ['panels', 'avatars', 'badges', 'language', 'emoji', 'aiImages'];
   // Rule lists are stored under their own keys: Chrome sync allows 8 KB per
   // key, and one key per list leaves room for a few hundred rules each.
   const LIST_KEYS = ['keywords', 'profiles'];

@@ -181,6 +181,9 @@
         },
       });
     }
+    if ((settings.aiImages || {}).mode === 'post') {
+      out.push({ id: 'ai-image', type: 'aiImage', scope: 'all', match: (item) => !!item.aiImage });
+    }
     const E = settings.emoji || {};
     if (E.mode === 'any' || E.mode === 'more') {
       const max = E.mode === 'any' ? 0 : Math.max(0, parseInt(E.max, 10) || 0);
@@ -194,7 +197,7 @@
   // specific reason to show in the collapsed line.
   function evaluate(item, compiled) {
     const scoped = compiled.filter((r) => !r.scope || r.scope === 'all' || r.scope === `${item.kind}s`);
-    for (const type of ['profile', 'keyword', 'badge', 'language', 'emoji']) {
+    for (const type of ['profile', 'keyword', 'badge', 'aiImage', 'language', 'emoji']) {
       for (const r of scoped) if (r.type === type && r.match(item)) return r;
     }
     return null;
@@ -204,6 +207,7 @@
   // the profile's slug / the name.
   function describe(rule, item) {
     if (rule.type === 'badge') return `${BADGES[rule.badge]} badge`;
+    if (rule.type === 'aiImage') return 'AI image';
     if (rule.type === 'emoji') return rule.max ? `more than ${rule.max} emojis` : 'emojis';
     if (rule.type === 'language') return item && item.lang ? `language ${languageName(baseLang(item.lang))}` : 'language';
     if (rule.type === 'profile') {

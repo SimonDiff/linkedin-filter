@@ -142,3 +142,10 @@ test('badge rules, each on its own', () => {
   assert.equal(R.describe(r), 'Premium badge');
   assert.equal(R.evaluate({ kind: 'post', text: 'x', badges: ['influencer'] }, c), null);
 });
+
+test('AI image rule hides the post only in "post" mode', () => {
+  assert.equal(R.compile({ aiImages: { mode: 'image' } }).length, 0);
+  const c = R.compile({ aiImages: { mode: 'post' } });
+  assert.equal(R.describe(R.evaluate({ kind: 'post', text: 'x', aiImage: true }, c)), 'AI image');
+  assert.equal(R.evaluate({ kind: 'post', text: 'x', aiImage: false }, c), null);
+});

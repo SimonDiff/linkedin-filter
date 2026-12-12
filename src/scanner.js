@@ -32,6 +32,14 @@
     ${prefixed('html[data-lf-avatars~="people"]', CONFIG.avatarImage)} { content: ${SILHOUETTE} !important; }
     ${prefixed('html[data-lf-avatars~="logos"]', CONFIG.logoImage)} { content: ${LOGO} !important; }
     html[data-lf-badges] [data-lf-badge] { display: none !important; }
+    html[data-lf-ai-images] [data-lf-ai="hidden"] { position: relative !important; cursor: pointer; }
+    html[data-lf-ai-images] [data-lf-ai="hidden"] > * { visibility: hidden !important; }
+    html[data-lf-ai-images] [data-lf-ai="hidden"]::after {
+      content: ${JSON.stringify(`AI-generated image hidden by ${CONFIG.name}`)} "\\A" "Click to show";
+      white-space: pre; position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
+      text-align: center; background: #e9e5df; color: rgba(0,0,0,.6); font: 600 14px/1.5 -apple-system, system-ui, sans-serif;
+      min-height: 80px; border-radius: inherit;
+    }
   `;
 
   function injectStyle() {
@@ -159,6 +167,37 @@
     return undefined;
   }
 
+  // ---- AI images ----------------------------------------------------------------
+  // The Content Credentials badge sits on top of the image. The image's box is
+  // the closest wrapper around the badge that also holds a picture (not a
+  // profile picture or logo).
+  const NOT_MEDIA = `${CONFIG.avatarImage},${CONFIG.logoImage}`;
+  function aiImageBoxes(root, stopAt) {
+    const out = new Set();
+    for (const m of root.querySelectorAll(CONFIG.aiImageMarker)) {
+      for (let n = m.parentElement; n && n !== stopAt && n !== document.body; n = n.parentElement) {
+        if (n.matches(POST) || n.matches(COMMENT)) break; // never the whole item
+        const img = [...n.querySelectorAll('img, video')].find((i) => !m.contains(i) && !i.matches(NOT_MEDIA));
+        if (img) { out.add(n); break; }
+      }
+    }
+    return [...out];
+  }
+  const hasAiImage = (el) => aiImageBoxes(el, el).some((box) => !excluded(box, el, COMMENT));
+
+  // "Hide the image": mark each box; CSS greys it out. A click shows it.
+  function markAiImages() {
+    if (!settings.enabled || settings.aiImages.mode !== 'image') return;
+    for (const box of aiImageBoxes(document, null)) if (!box.dataset.lfAi) box.dataset.lfAi = 'hidden';
+  }
+  document.addEventListener('click', (e) => {
+    const box = e.target.closest && e.target.closest('[data-lf-ai="hidden"]');
+    if (!box || !document.documentElement.hasAttribute('data-lf-ai-images')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    box.dataset.lfAi = 'shown';
+  }, true);
+
   // What the rules look at: text, authors, and (only when a rule needs them)
   // the written text, its language and the author's badges.
   function readItem(el, kind, exclude) {
@@ -170,6 +209,7 @@
       item.uiLang = document.documentElement.lang || navigator.language;
     }
     if (needs.badges) item.badges = badgesOf(el);
+    if (needs.ai) item.aiImage = hasAiImage(el);
     return item;
   }
 
@@ -179,7 +219,7 @@
 
   // Cheap check for "this element now shows something else" (LinkedIn reuses
   // elements as you scroll). Our bars live in shadow roots, so they don't count.
-  const fingerprint = (el) => `${el.textContent.length}:${el.getElementsByTagName('a').length}`;
+  const fingerprint = (el) => `${el.textContent.length}:${el.getElementsByTagName('a').length}:${el.getElementsByTagName('img').length}`;
 
   function itemKey(el, kind, text) {
     const holder = [el, ...el.querySelectorAll('[data-urn], [data-id], [componentkey]')].slice(0, 6);
@@ -214,6 +254,7 @@
       const n = R.countEmoji(item.body != null ? item.body : item.text);
       return n === 1 ? 'has an emoji' : `has ${n} emojis`;
     }
+    if (rule.type === 'aiImage') return 'has an AI-generated image';
     if (rule.type === 'language') return item.lang ? `in ${R.languageName(item.lang)}` : 'in another language';
     if (rule.type === 'profile') {
       const key = R.parseProfile(rule.value).key;
@@ -447,6 +488,7 @@
         apply(el, { hit: null });
       }
     }
+    markAiImages();
     sweepBars();
     const n = count();
     for (const fn of countListeners) fn(n);
@@ -475,6 +517,8 @@
     else delete document.documentElement.dataset.lfAvatars;
     if (settings.enabled && settings.badges && settings.badges.icons) document.documentElement.dataset.lfBadges = '';
     else delete document.documentElement.dataset.lfBadges;
+    if (settings.enabled && settings.aiImages && settings.aiImages.mode === 'image') document.documentElement.dataset.lfAiImages = '';
+    else delete document.documentElement.dataset.lfAiImages;
   }
 
   function update(next) {
@@ -485,6 +529,7 @@
       body: compiled.some((r) => r.type === 'emoji'),
       lang: compiled.some((r) => r.type === 'language'),
       badges: !!(b.premium || b.creator || b.influencer || b.icons),
+      ai: compiled.some((r) => r.type === 'aiImage'),
     };
     version += 1;
     applyGlobal();

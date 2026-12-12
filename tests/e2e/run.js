@@ -212,6 +212,27 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.notEqual(await page.$eval('#badge-premium', (b) => getComputedStyle(b).display), 'none');
   console.log('ok languages, emojis, badges');
 
+  // AI images: a grey box in place of the image, or the whole post hidden.
+  await check('#p-ai', null);
+  await setOpts({ aiImages: { mode: 'image' } });
+  await page.waitForTimeout(800);
+  await check('#p-ai', null); // the post stays
+  assert.equal(await page.$eval('#ai-media', (m) => m.dataset.lfAi), 'hidden');
+  assert.equal(await page.$eval('#ai-media img', (i) => getComputedStyle(i).visibility), 'hidden');
+  assert.match(await page.$eval('#ai-media', (m) => getComputedStyle(m, '::after').content), /AI-generated image hidden by DiffFilter/);
+  assert.equal(await page.$eval('#p-ai .actor img', (i) => getComputedStyle(i).visibility), 'visible', 'profile picture untouched');
+  if (shots) await (await page.$('#p-ai')).screenshot({ path: path.join(shots, 'ai-image.png') });
+  await page.click('#ai-media');
+  assert.equal(await page.$eval('#ai-media img', (i) => getComputedStyle(i).visibility), 'visible', 'click shows it');
+  await setOpts({ aiImages: { mode: 'post' } });
+  await page.waitForTimeout(800);
+  await check('#p-ai', 'collapsed', /^Post hidden · has an AI-generated image$/);
+  await check('#p-de', null);
+  await setOpts({ aiImages: { mode: 'off' } });
+  await page.waitForTimeout(800);
+  await check('#p-ai', null);
+  console.log('ok AI images');
+
   // Sync off: settings move to this computer and the page follows them there.
   await worker.evaluate(() => LF.store.setSync(false));
   assert.equal((await worker.evaluate(() => chrome.storage.local.get('syncOff'))).syncOff, true);

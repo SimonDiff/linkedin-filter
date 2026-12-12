@@ -183,6 +183,9 @@
     .lang:focus-visible { outline: 2px solid ${BLUE}; }
     .lang[aria-pressed="true"] { background: #e8f3ff; color: #004182; box-shadow: inset 0 0 0 2px ${BLUE}; }
     .langs.hide .lang[aria-pressed="true"] { background: #fdecef; color: #8f1b33; box-shadow: inset 0 0 0 2px #b24020; text-decoration: line-through; }
+    .ai-preview { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+    .ai-preview .ph { flex: 0 0 220px; height: 124px; border-radius: 8px; background: #e9e5df; color: rgba(0,0,0,.6); font-weight: 600; font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 12px; box-sizing: border-box; }
+    .ai-preview .ph span { font-weight: 400; }
     .sub-hint { margin: 12px 0 0; color: rgba(0,0,0,.6); font-size: 14px; }
     .count { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: rgba(0,0,0,.75); }
     .count input { width: 56px; height: 32px; box-sizing: border-box; padding: 0 8px; border: 1px solid rgba(0,0,0,.6); border-radius: 4px; font: inherit; text-align: center; }
@@ -567,6 +570,19 @@
           }), 'emojis') : null);
     }
 
+    function aiImageSection() {
+      const mode = settings.aiImages.mode;
+      return h('section', {},
+        h('h2', {}, 'AI images'),
+        h('p', { class: 'hint' }, 'Images that LinkedIn marks with the ', h('b', {}, 'CR'),
+          ' (Content Credentials) badge in their corner, which says they were made or edited with AI.'),
+        seg('AI images', [['off', 'Off'], ['image', 'Hide the image'], ['post', 'Hide the post']], mode, (k) => save((s) => { s.aiImages.mode = k; })),
+        mode === 'image' ? h('div', { class: 'ai-preview' },
+          h('div', { class: 'ph' }, `AI-generated image hidden by ${CONFIG.name}`, h('br'), h('span', {}, 'Click to show')),
+          h('p', { class: 'sub-hint', style: 'margin:0' }, 'The post stays. The image turns into this grey box until you click it.')) : null,
+        mode === 'post' ? h('p', { class: 'sub-hint' }, ['Posts and comments with an AI image are hidden like any other rule: ', h('i', {}, 'Post hidden · has an AI-generated image'), '.']) : null);
+    }
+
     function syncSection() {
       return h('section', {},
         h('h2', {}, 'Sync'),
@@ -685,6 +701,7 @@
           languageSection(),
           badgeSection(),
           emojiSection(),
+          aiImageSection(),
 
           h('section', {},
             h('h2', {}, 'Ads and boxes'),
