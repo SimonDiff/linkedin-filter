@@ -67,6 +67,41 @@
     promotedLabel: /^(Promoted|Sponsored|Promosso|Sponsorizzato|Gesponsert|Anzeige|Sponsorisé|Post sponsorisé|Promocionado|Patrocinado|Promovido)( by .+)?$/i,
     suggestedLabel: /^(Suggested|Recommended for you|Popular on LinkedIn|Suggerito|Consigliato per te)$/i,
 
+    // LinkedIn's "See translation" under a post or comment in another language.
+    translateLabel: /^(See translation|Show translation|Translate|Visualizza traduzione|Mostra traduzione|Traduci|Übersetzung anzeigen|Voir la traduction|Ver traducción)$/i,
+
+    // Author badges, next to the name in a post or comment header. Not checked
+    // on the live site yet: icons are matched by their name in LinkedIn's icon
+    // attributes or accessible label, and labels by short exact text.
+    badges: {
+      premium: {
+        icons: 'li-icon[type*="premium" i], [data-test-icon*="premium" i], svg[aria-label*="Premium" i], img[alt*="Premium" i], [aria-label*="Premium" i]:not(a, button)',
+        text: /^(Premium|Premium member|Membro Premium|Premium-Mitglied|Membre Premium|Miembro Premium)$/i,
+      },
+      creator: {
+        icons: 'li-icon[type*="creator" i], [data-test-icon*="creator" i], svg[aria-label*="Creator" i], img[alt*="Creator" i]',
+        text: /^(Creator|Creatore|Créateur|Creador)$/i,
+      },
+      influencer: {
+        icons: 'li-icon[type*="influencer" i], [data-test-icon*="influencer" i], svg[aria-label*="Influencer" i], img[alt*="Influencer" i], svg[aria-label*="Top Voice" i], img[alt*="Top Voice" i], [data-test-icon*="top-voice" i]',
+        text: /^(Influencer|LinkedIn Influencer|Top Voice)$/i,
+      },
+    },
+
+    // LinkedIn's Content Credentials "CR" badge, shown on images whose C2PA
+    // data says they were made or edited with AI. Not checked on the live site
+    // yet: matched by its accessible name or icon name.
+    aiImageMarker: [
+      '[aria-label*="Content Credentials" i]',
+      '[aria-label*="Content credential" i]',
+      '[title*="Content Credentials" i]',
+      'img[alt*="Content Credentials" i]',
+      'li-icon[type*="content-credential" i]',
+      '[data-test-icon*="content-credential" i]',
+      '[data-view-name*="content-credential" i]',
+      '[class*="content-credential" i]',
+    ].join(','),
+
     // The right-hand column, where the puzzle games, "Add to your feed" and
     // ad boxes live.
     railSelector: 'aside[aria-label="Aside"], aside.scaffold-layout__aside, .scaffold-layout__aside',

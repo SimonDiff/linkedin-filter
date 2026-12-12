@@ -12,6 +12,7 @@
 
   let settings = null;
   let compiled = [];
+  let needs = {}; // what the current rules need to read: { body, lang, badges }
   let version = 0; // bumped on every settings change, so everything is judged again
   const state = new WeakMap(); // element -> { fp, version, hit, revealed }
   const countListeners = new Set();
@@ -30,6 +31,15 @@
     .lf-bar { display: block; }
     ${prefixed('html[data-lf-avatars~="people"]', CONFIG.avatarImage)} { content: ${SILHOUETTE} !important; }
     ${prefixed('html[data-lf-avatars~="logos"]', CONFIG.logoImage)} { content: ${LOGO} !important; }
+    html[data-lf-badges] [data-lf-badge] { display: none !important; }
+    html[data-lf-ai-images] [data-lf-ai="hidden"] { position: relative !important; cursor: pointer; }
+    html[data-lf-ai-images] [data-lf-ai="hidden"] > * { visibility: hidden !important; }
+    html[data-lf-ai-images] [data-lf-ai="hidden"]::after {
+      content: ${JSON.stringify(`AI-generated image hidden by ${CONFIG.name}`)} "\\A" "Click to show";
+      white-space: pre; position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
+      text-align: center; background: #e9e5df; color: rgba(0,0,0,.6); font: 600 14px/1.5 -apple-system, system-ui, sans-serif;
+      min-height: 80px; border-radius: inherit;
+    }
   `;
 
   function injectStyle() {
@@ -81,9 +91,135 @@
     return false;
   }
 
+  // Just the written text (for languages and emojis: names, headlines and
+  // LinkedIn's own buttons would get in the way). Empty if there's none.
+  function bodyText(el, exclude) {
+    const parts = [];
+    for (const b of el.querySelectorAll(CONFIG.bodySelector)) {
+      if (excluded(b, el, exclude) || (b.parentElement && b.parentElement.closest(CONFIG.bodySelector) && el.contains(b.parentElement.closest(CONFIG.bodySelector)))) continue;
+      parts.push(b.textContent);
+    }
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+  }
+
+  // LinkedIn offers "See translation" when the text isn't in the page's language.
+  function offersTranslation(el) {
+    for (const b of el.querySelectorAll('button, [role="button"]')) {
+      if (!excluded(b, el, COMMENT) && CONFIG.translateLabel.test(b.textContent.trim())) return true;
+    }
+    return false;
+  }
+
+  // Author badges in the item's own header (not in its comments or text).
+  // Badge icons and labels found are marked, for "hide the badges".
+  function badgesOf(el) {
+    const found = [];
+    const skip = `${COMMENT},${CONFIG.bodySelector}`;
+    for (const [id, b] of Object.entries(CONFIG.badges)) {
+      let hit = false;
+      for (const n of el.querySelectorAll(b.icons)) {
+        if (excluded(n, el, skip) || n.querySelector('a, button, p') || n.textContent.trim().length > 30) continue;
+        hit = true;
+        n.dataset.lfBadge = id;
+      }
+      for (const n of el.querySelectorAll('span, a, div, li')) {
+        if (n.children.length) continue;
+        const t = n.textContent.trim();
+        if (t && t.length < 30 && b.text.test(t) && !excluded(n, el, skip)) { hit = true; n.dataset.lfBadge = id; }
+      }
+      if (hit) found.push(id);
+    }
+    return found;
+  }
+
+  // Languages, from Chrome's own detector (offline, built into Chrome). It
+  // answers asynchronously, so the item is judged again once it knows.
+  const PENDING = Symbol('pending');
+  const langCache = new Map(); // text hash -> 'en' | '' (unknown) | PENDING
+  const langWaiting = new Map(); // text hash -> Set of elements to judge again
+  function detectLanguage(text) {
+    return new Promise((resolve) => {
+      try {
+        chrome.i18n.detectLanguage(text, (r) => {
+          void chrome.runtime.lastError;
+          const top = r && r.languages && r.languages[0];
+          resolve(top && top.language !== 'und' && (r.isReliable || top.percentage >= 70) ? R.baseLang(top.language) : '');
+        });
+      } catch (e) { resolve(''); }
+    });
+  }
+  function languageOf(el, text) {
+    if (text.length < 25) return ''; // too short to tell
+    const key = R.hash(text.slice(0, 800));
+    const known = langCache.get(key);
+    if (known !== undefined && known !== PENDING) return known;
+    if (!langWaiting.has(key)) langWaiting.set(key, new Set());
+    langWaiting.get(key).add(el);
+    if (known === PENDING) return undefined;
+    if (langCache.size > 5000) langCache.clear();
+    langCache.set(key, PENDING);
+    detectLanguage(text.slice(0, 2000)).then((lang) => {
+      langCache.set(key, lang);
+      for (const e of langWaiting.get(key) || []) { const st = state.get(e); if (st) st.version = -1; }
+      langWaiting.delete(key);
+      schedule();
+    });
+    return undefined;
+  }
+
+  // ---- AI images ----------------------------------------------------------------
+  // The Content Credentials badge sits on top of the image. The image's box is
+  // the closest wrapper around the badge that also holds a picture (not a
+  // profile picture or logo).
+  const NOT_MEDIA = `${CONFIG.avatarImage},${CONFIG.logoImage}`;
+  function aiImageBoxes(root, stopAt) {
+    const out = new Set();
+    for (const m of root.querySelectorAll(CONFIG.aiImageMarker)) {
+      for (let n = m.parentElement; n && n !== stopAt && n !== document.body; n = n.parentElement) {
+        if (n.matches(POST) || n.matches(COMMENT)) break; // never the whole item
+        const img = [...n.querySelectorAll('img, video')].find((i) => !m.contains(i) && !i.matches(NOT_MEDIA));
+        if (img) { out.add(n); break; }
+      }
+    }
+    return [...out];
+  }
+  const hasAiImage = (el) => aiImageBoxes(el, el).some((box) => !excluded(box, el, COMMENT));
+
+  // "Hide the image": mark each box; CSS greys it out. A click shows it.
+  function markAiImages() {
+    if (!settings.enabled || settings.aiImages.mode !== 'image') return;
+    for (const box of aiImageBoxes(document, null)) if (!box.dataset.lfAi) box.dataset.lfAi = 'hidden';
+  }
+  document.addEventListener('click', (e) => {
+    const box = e.target.closest && e.target.closest('[data-lf-ai="hidden"]');
+    if (!box || !document.documentElement.hasAttribute('data-lf-ai-images')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    box.dataset.lfAi = 'shown';
+  }, true);
+
+  // What the rules look at: text, authors, and (only when a rule needs them)
+  // the written text, its language and the author's badges.
+  function readItem(el, kind, exclude) {
+    const item = { kind, text: ownText(el, exclude), profiles: profilesIn(el, exclude) };
+    if (needs.body || needs.lang) item.body = bodyText(el, exclude);
+    if (needs.lang) {
+      item.lang = languageOf(el, item.body || item.text);
+      item.foreign = offersTranslation(el);
+      item.uiLang = document.documentElement.lang || navigator.language;
+    }
+    if (needs.badges) item.badges = badgesOf(el);
+    if (needs.ai) item.aiImage = hasAiImage(el);
+    return item;
+  }
+
+  function judged(r, item) {
+    return r ? { ruleId: r.id, label: R.describe(r), detail: R.describe(r, item), reason: reasonFor(r, item), text: item.text } : null;
+  }
+
   // Cheap check for "this element now shows something else" (LinkedIn reuses
   // elements as you scroll). Our bars live in shadow roots, so they don't count.
-  const fingerprint = (el) => `${el.textContent.length}:${el.getElementsByTagName('a').length}`;
+  const fingerprint = (el) => `${el.textContent.length}:${el.getElementsByTagName('a').length}:${el.getElementsByTagName('img').length}`;
 
   function itemKey(el, kind, text) {
     const holder = [el, ...el.querySelectorAll('[data-urn], [data-id], [componentkey]')].slice(0, 6);
@@ -102,19 +238,24 @@
     const p = settings.panels;
     if (p.promoted && hasLabel(el, CONFIG.promotedLabel, POST_EXCLUDE)) return { ruleId: 'panel:promoted', label: 'promoted post', reason: 'it’s an ad' };
     if (p.suggested && hasLabel(el, CONFIG.suggestedLabel, POST_EXCLUDE)) return { ruleId: 'panel:suggested', label: 'suggested post', reason: 'suggested by LinkedIn' };
-    const item = { kind: 'post', text: ownText(el, POST_EXCLUDE), profiles: profilesIn(el, POST_EXCLUDE) };
-    const r = R.evaluate(item, compiled);
-    return r ? { ruleId: r.id, label: R.describe(r), reason: reasonFor(r, item), text: item.text } : null;
+    const item = readItem(el, 'post', POST_EXCLUDE);
+    return judged(R.evaluate(item, compiled), item);
   }
 
   function judgeComment(el) {
-    const item = { kind: 'comment', text: ownText(el, COMMENT_EXCLUDE), profiles: profilesIn(el, COMMENT_EXCLUDE) };
-    const r = R.evaluate(item, compiled);
-    return r ? { ruleId: r.id, label: R.describe(r), reason: reasonFor(r, item), text: item.text } : null;
+    const item = readItem(el, 'comment', COMMENT_EXCLUDE);
+    return judged(R.evaluate(item, compiled), item);
   }
 
   // The short "why" in the collapsed line: mentions “crypto”, by Jane Doe.
   function reasonFor(rule, item) {
+    if (rule.type === 'badge') return { premium: 'by a Premium member', creator: 'by a Creator', influencer: 'by an Influencer' }[rule.badge];
+    if (rule.type === 'emoji') {
+      const n = R.countEmoji(item.body != null ? item.body : item.text);
+      return n === 1 ? 'has an emoji' : `has ${n} emojis`;
+    }
+    if (rule.type === 'aiImage') return 'has an AI-generated image';
+    if (rule.type === 'language') return item.lang ? `in ${R.languageName(item.lang)}` : 'in another language';
     if (rule.type === 'profile') {
       const key = R.parseProfile(rule.value).key;
       const named = (item.profiles || []).find((p) => p.key === key && p.name);
@@ -291,7 +432,7 @@
       strong.textContent = st.revealed ? `Showing hidden ${noun}` : `${noun[0].toUpperCase()}${noun.slice(1)} hidden`;
       text.append(strong, ` · ${st.hit.reason || st.hit.label}`);
     }
-    bar.title = `Hidden by ${CONFIG.name}: ${st.hit.label}`;
+    bar.title = `Hidden by ${CONFIG.name}: ${st.hit.detail || st.hit.label}`;
     sr.querySelector('.show').textContent = st.revealed ? 'Hide again' : 'Show';
     sr.querySelector('.bar').classList.toggle('revealed', !!st.revealed && st.kind !== 'comment');
     slot.dataset.lfState = st.revealed ? 'revealed' : 'collapsed';
@@ -347,6 +488,7 @@
         apply(el, { hit: null });
       }
     }
+    markAiImages();
     sweepBars();
     const n = count();
     for (const fn of countListeners) fn(n);
@@ -373,11 +515,22 @@
     if (settings.enabled && settings.avatars.logos) a.push('logos');
     if (a.length) document.documentElement.dataset.lfAvatars = a.join(' ');
     else delete document.documentElement.dataset.lfAvatars;
+    if (settings.enabled && settings.badges && settings.badges.icons) document.documentElement.dataset.lfBadges = '';
+    else delete document.documentElement.dataset.lfBadges;
+    if (settings.enabled && settings.aiImages && settings.aiImages.mode === 'image') document.documentElement.dataset.lfAiImages = '';
+    else delete document.documentElement.dataset.lfAiImages;
   }
 
   function update(next) {
     settings = next;
     compiled = R.compile(settings);
+    const b = settings.badges || {};
+    needs = {
+      body: compiled.some((r) => r.type === 'emoji'),
+      lang: compiled.some((r) => r.type === 'language'),
+      badges: !!(b.premium || b.creator || b.influencer || b.icons),
+      ai: compiled.some((r) => r.type === 'aiImage'),
+    };
     version += 1;
     applyGlobal();
     schedule();
