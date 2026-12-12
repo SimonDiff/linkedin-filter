@@ -28,13 +28,18 @@
     :host { all: initial; }
     * { box-sizing: border-box; }
     .panel { font: 14px/1.45 ${FONT}; color: rgba(0,0,0,.9); background: #fff; }
-    .panel.dialog { display: flex; flex-direction: column; max-height: calc(100vh - 96px); }
-    .panel.dialog .body { overflow: auto; overscroll-behavior: contain; }
+    .panel.dialog { display: flex; flex-direction: column; height: min(780px, calc(100vh - 96px)); }
+    .panel.dialog .body { flex: 1; overflow: auto; overscroll-behavior: contain; }
 
-    header { display: flex; align-items: center; gap: 12px; padding: 14px 16px 14px 24px; border-bottom: 1px solid rgba(0,0,0,.08); }
+    header { display: flex; align-items: center; gap: 12px; padding: 14px 16px 4px 24px; }
     header img { width: 36px; height: 36px; border-radius: 8px; }
     header .title { flex: 1; min-width: 0; }
     header h1 { font-size: 20px; line-height: 1.2; font-weight: 600; margin: 0; }
+    .tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 1px solid rgba(0,0,0,.08); overflow-x: auto; scrollbar-width: none; flex: none; }
+    .tabs button { all: unset; cursor: pointer; padding: 12px 10px 10px; font-weight: 600; font-size: 14px; color: rgba(0,0,0,.6); border-bottom: 2px solid transparent; white-space: nowrap; }
+    .tabs button:hover { color: rgba(0,0,0,.9); }
+    .tabs button[aria-selected="true"] { color: #01754f; border-bottom-color: #01754f; }
+    .tabs button:focus-visible { outline: 2px solid ${BLUE}; outline-offset: -2px; }
     header .status { font-size: 12px; color: rgba(0,0,0,.6); }
     header .status b { color: ${GREEN}; font-weight: 600; }
     header .status b.off { color: #b24d00; }
@@ -267,6 +272,10 @@
     ['influencer', 'Influencers', 'LinkedIn Influencers and Top Voices.'],
   ];
 
+  // Settings tabs: what gets hidden by its words, by who wrote it, by its
+  // pictures, LinkedIn's own ads and boxes, the numbers, and how it all works.
+  const TABS = [['content', 'Content'], ['people', 'People'], ['images', 'Images'], ['ads', 'Ads'], ['stats', 'Stats'], ['general', 'General']];
+
   const PANEL_OPTIONS = [
     ['games', 'Puzzle games', 'The games box in the right column.'],
     ['railAds', 'Ad boxes', 'Ads in the right column.'],
@@ -377,6 +386,7 @@
     let stats = null;
     let message = null;
     let syncOn = true;
+    let tab = opts.tab || 'content';
     let syncNote = null;
     let howOpen = null; // keeps the "how rules work" box open or shut across redraws
     const panel = h('div', { class: `panel${opts.onClose ? ' dialog' : ''}` });
@@ -684,6 +694,59 @@
       );
     }
 
+    // What each tab holds.
+    function tabContent() {
+      switch (tab) {
+        case 'content': return [
+          h('section', {},
+            h('h2', {}, 'Keywords'),
+            h('p', { class: 'hint' }, 'Hide posts and comments that contain these words.'),
+            adder('keywords', 'keyword', 'e.g. crypto, or ai + hiring'),
+            ruleList('keywords', 'keyword'),
+            howRulesWork()),
+          languageSection(),
+          emojiSection()];
+        case 'people': return [
+          h('section', {},
+            h('h2', {}, 'People and pages'),
+            h('p', { class: 'hint' }, 'Hide everything someone posts or comments, without blocking or unfollowing them. They won’t know. ',
+              'Paste their profile or page address, ', h('code', {}, '/in/jane-doe'), ', or just ', h('code', {}, 'jane-doe'), '. ',
+              'Or use the ', h('b', {}, 'Hide posts'), ' button on their profile.'),
+            adder('profiles', 'profile', 'linkedin.com/in/jane-doe, or jane-doe'),
+            ruleList('profiles', 'profile')),
+          badgeSection()];
+        case 'images': return [
+          aiImageSection(),
+          h('section', {},
+            h('h2', {}, 'Pictures'),
+            h('p', { class: 'hint' }, 'A grey placeholder takes their place, everywhere on LinkedIn.'),
+            h('div', { class: 'cards' },
+              optionCard('Profile pictures', 'Everyone’s, yours included.', P.avatars, !!settings.avatars.people, (on) => save((s) => { s.avatars.people = on; })),
+              optionCard('Company and school logos', 'Page logos.', P.logos, !!settings.avatars.logos, (on) => save((s) => { s.avatars.logos = on; }))))];
+        case 'ads': return [
+          h('section', {},
+            h('h2', {}, 'Ads and boxes'),
+            h('p', { class: 'hint' }, 'Tick what you’d rather not see.'),
+            h('div', { class: 'rows' }, PANEL_OPTIONS.map(([id, title, sub]) =>
+              checkRow(title, sub, !!settings.panels[id], (on) => save((s) => { s.panels[id] = on; })))))];
+        case 'stats': return [statsSection()];
+        default: return [
+          h('section', {},
+            h('h2', {}, 'When something is hidden'),
+            h('p', { class: 'hint' }, 'Applies to posts, comments and boxes alike.'),
+            h('div', { class: 'seg', role: 'group', 'aria-label': 'When something is hidden' },
+              [['collapse', 'Collapse to one line'], ['remove', 'Remove completely']].map(([k, l]) => h('button', {
+                type: 'button', 'aria-pressed': String(settings.mode === k), onclick: () => save((s) => { s.mode = k; }),
+              }, l))),
+            h('div', { class: 'mode-preview' },
+              modePreview(settings.mode),
+              h('p', {}, settings.mode === 'remove'
+                ? 'Hidden items are simply gone. The feed closes up around them. (Hover the picture to see it again.)'
+                : ['Each hidden item shrinks to one line that says which rule hid it, with a ', h('b', {}, 'Show'), ' button to see it anyway.']))),
+          syncSection()];
+      }
+    }
+
     function draw() {
       if (!settings) return;
       const body0 = panel.querySelector('.body');
@@ -697,56 +760,12 @@
           toggle(settings.enabled, (on) => save((s) => { s.enabled = on; }), settings.enabled ? 'Pause filtering' : 'Turn filtering on', false, 'Filtering'),
           opts.onClose ? h('button', { class: 'close', type: 'button', 'aria-label': 'Close', onclick: opts.onClose },
             h('span', { html: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M13.42 12L20 18.58 18.58 20 12 13.42 5.42 20 4 18.58 10.58 12 4 5.42 5.42 4 12 10.58 18.58 4 20 5.42z"/></svg>' })) : null),
-        h('div', { class: `body${settings.enabled ? '' : ' paused'}` },
-          syncSection(),
-
-          h('section', {},
-            h('h2', {}, 'When something is hidden'),
-            h('p', { class: 'hint' }, 'Applies to posts, comments and boxes alike.'),
-            h('div', { class: 'seg', role: 'group', 'aria-label': 'When something is hidden' },
-              [['collapse', 'Collapse to one line'], ['remove', 'Remove completely']].map(([k, l]) => h('button', {
-                type: 'button', 'aria-pressed': String(settings.mode === k), onclick: () => save((s) => { s.mode = k; }),
-              }, l))),
-            h('div', { class: 'mode-preview' },
-              modePreview(settings.mode),
-              h('p', {}, settings.mode === 'remove'
-                ? 'Hidden items are simply gone. The feed closes up around them. (Hover the picture to see it again.)'
-                : ['Each hidden item shrinks to one line that says which rule hid it, with a ', h('b', {}, 'Show'), ' button to see it anyway.']))),
-
-          h('section', {},
-            h('h2', {}, 'Keywords'),
-            h('p', { class: 'hint' }, 'Hide posts and comments that contain these words.'),
-            adder('keywords', 'keyword', 'e.g. crypto, or ai + hiring'),
-            ruleList('keywords', 'keyword'),
-            howRulesWork()),
-
-          h('section', {},
-            h('h2', {}, 'People and pages'),
-            h('p', { class: 'hint' }, 'Hide everything someone posts or comments, without blocking or unfollowing them. They won’t know. ',
-              'Paste their profile or page address, ', h('code', {}, '/in/jane-doe'), ', or just ', h('code', {}, 'jane-doe'), '. ',
-              'Or use the ', h('b', {}, 'Hide posts'), ' button on their profile.'),
-            adder('profiles', 'profile', 'linkedin.com/in/jane-doe, or jane-doe'),
-            ruleList('profiles', 'profile')),
-
-          languageSection(),
-          badgeSection(),
-          emojiSection(),
-          aiImageSection(),
-
-          h('section', {},
-            h('h2', {}, 'Ads and boxes'),
-            h('p', { class: 'hint' }, 'Tick what you’d rather not see.'),
-            h('div', { class: 'rows' }, PANEL_OPTIONS.map(([id, title, sub]) =>
-              checkRow(title, sub, !!settings.panels[id], (on) => save((s) => { s.panels[id] = on; }))))),
-
-          h('section', {},
-            h('h2', {}, 'Pictures'),
-            h('p', { class: 'hint' }, 'A grey placeholder takes their place, everywhere on LinkedIn.'),
-            h('div', { class: 'cards' },
-              optionCard('Profile pictures', 'Everyone’s, yours included.', P.avatars, !!settings.avatars.people, (on) => save((s) => { s.avatars.people = on; })),
-              optionCard('Company and school logos', 'Page logos.', P.logos, !!settings.avatars.logos, (on) => save((s) => { s.avatars.logos = on; })))),
-
-          statsSection()),
+        h('nav', { class: 'tabs', role: 'tablist', 'aria-label': 'Settings' }, TABS.map(([id, label]) => h('button', {
+          type: 'button', role: 'tab', id: `tab-${id}`, 'aria-selected': String(tab === id), 'aria-controls': 'tab-panel',
+          onclick: () => { tab = id; draw(); panel.querySelector('.body').scrollTop = 0; },
+        }, label))),
+        h('div', { class: `body${settings.enabled ? '' : ' paused'}`, id: 'tab-panel', role: 'tabpanel', 'aria-labelledby': `tab-${tab}` },
+          tabContent()),
         h('footer', {}, `${CONFIG.fullName} v${store.version()} · free and open source · `,
           h('a', { href: CONFIG.repoUrl, target: '_blank', rel: 'noopener' }, 'GitHub'), ' · ',
           h('a', { href: `${CONFIG.repoUrl}/issues`, target: '_blank', rel: 'noopener' }, 'Report a problem')),

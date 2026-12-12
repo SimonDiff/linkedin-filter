@@ -112,7 +112,19 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.waitForTimeout(2500); // stats are written every 2 s
   const dialogText = await page.$eval('#lf-settings', (h) => h.shadowRoot.textContent);
   assert.match(dialogText, /crypto/);
-  assert.match(dialogText, /spammy-guru/);
+  // Every tab draws, and People holds the profile rules.
+  const tabs = {};
+  for (const id of ['content', 'people', 'images', 'ads', 'stats', 'general']) {
+    tabs[id] = await page.$eval('#lf-settings', (h, id) => { h.shadowRoot.querySelector(`#tab-${id}`).click(); return [...h.shadowRoot.querySelectorAll('.body h2')].map((x) => x.textContent).join(', '); }, id);
+  }
+  assert.deepEqual(tabs, {
+    content: 'Keywords, Languages, Emojis', people: 'People and pages, Badges', images: 'AI images, Pictures',
+    ads: 'Ads and boxes', stats: 'Stats', general: 'When something is hidden, Sync',
+  });
+  await page.$eval('#lf-settings', (h) => h.shadowRoot.querySelector('#tab-people').click());
+  assert.match(await page.$eval('#lf-settings', (h) => h.shadowRoot.textContent), /spammy-guru/);
+  if (shots) await page.screenshot({ path: path.join(shots, 'settings-tabs.png') });
+  await page.$eval('#lf-settings', (h) => h.shadowRoot.querySelector('#tab-content').click());
   console.log('ok settings dialog');
   if (shots) {
     await page.reload();
@@ -273,6 +285,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const opts = await ctx.newPage();
   await opts.goto(`chrome-extension://${new URL(worker.url()).host}/src/options.html`);
   await opts.waitForTimeout(800);
+  await opts.evaluate(() => document.getElementById('app').shadowRoot.querySelector('#tab-stats').click());
   const statsText = await opts.evaluate(() => document.getElementById('app').shadowRoot.querySelector('section.stats').textContent);
   assert.match(statsText, /Added up from 2 computers/);
   assert.match(statsText, new RegExp(`${local.total + 10}since`));
