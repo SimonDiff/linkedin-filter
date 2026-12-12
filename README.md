@@ -15,7 +15,8 @@ DiffFilter is an independent project, not affiliated with or endorsed by LinkedI
 - **Keywords:** hide posts and comments that contain a word, a phrase, or a combination of words.
   Case and accents don't matter, and 𝗯𝗼𝗹𝗱 or 𝘪𝘵𝘢𝘭𝘪𝘤 look-alike letters are read as plain ones.
 - **People and pages:** hide posts and comments by someone without blocking, unfollowing or disconnecting.
-  They'll never know. Each rule can hide what they post, what @mentions them, or both. Click **Hide posts** on their profile or page, or paste their address (or just `jane-doe`) in the settings.
+  They'll never know. Each rule can hide what they post, what @mentions them, or both. On their own profile and activity pages
+  nothing of theirs is hidden; a banner says their posts are hidden elsewhere. Click **Hide posts** on their profile or page, or paste their address (or just `jane-doe`) in the settings.
 - **Languages:** show only posts in the languages you pick, or hide the ones you pick. Chrome's own
   built-in language detector does the guessing, offline.
 - **Badges:** hide posts and comments by Premium members, Creators or Influencers (each on its own), or keep the

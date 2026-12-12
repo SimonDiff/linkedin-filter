@@ -245,17 +245,27 @@
 
   // ---- Judging ----------------------------------------------------------------
 
+  // On someone's own profile or activity pages, their own rules don't apply:
+  // you went there to see their stuff (the page shows a banner instead).
+  const pageOwner = () => (/^\/(in|company|showcase|school)\//.test(location.pathname) ? R.profileKey(location.pathname) : null);
+  let owner = null;
+  let here = { version: -1, rules: [] };
+  function rulesHere() {
+    if (here.version !== version) here = { version, rules: owner ? compiled.filter((r) => !(r.type === 'profile' && r.key === owner)) : compiled };
+    return here.rules;
+  }
+
   function judgePost(el) {
     const p = settings.panels;
     if (p.promoted && hasLabel(el, CONFIG.promotedLabel, POST_EXCLUDE)) return { ruleId: 'panel:promoted', label: 'promoted post', reason: 'it’s an ad' };
     if (p.suggested && hasLabel(el, CONFIG.suggestedLabel, POST_EXCLUDE)) return { ruleId: 'panel:suggested', label: 'suggested post', reason: 'suggested by LinkedIn' };
     const item = readItem(el, 'post', POST_EXCLUDE);
-    return judged(R.evaluate(item, compiled), item);
+    return judged(R.evaluate(item, rulesHere()), item);
   }
 
   function judgeComment(el) {
     const item = readItem(el, 'comment', COMMENT_EXCLUDE);
-    return judged(R.evaluate(item, compiled), item);
+    return judged(R.evaluate(item, rulesHere()), item);
   }
 
   // The short "why" in the collapsed line: mentions “crypto”, by Jane Doe.
@@ -518,6 +528,8 @@
 
   function scan() {
     if (!settings) return;
+    const o = pageOwner();
+    if (o !== owner) { owner = o; version += 1; } // moved to another page: judge again
     for (const el of document.querySelectorAll(POST)) {
       // When post selectors nest, the outermost one is the post.
       if (el.parentElement && el.parentElement.closest(POST)) continue;

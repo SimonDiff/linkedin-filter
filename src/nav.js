@@ -34,7 +34,7 @@
     setTimeout(() => t.remove(), 5000);
   }
 
-  function openSettings() {
+  function openSettings(opts = {}) {
     if (!store.alive()) { toast(`${CONFIG.name} was updated. Reload the page to use it.`); return; }
     if (dialogHost) return;
     dialogHost = document.createElement('div');
@@ -47,7 +47,7 @@
     </style><div class="backdrop"><div class="dialog" role="dialog" aria-modal="true" aria-label="${CONFIG.name} settings"></div></div>`;
     const backdrop = sr.querySelector('.backdrop');
     backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) closeSettings(); });
-    root.LF.settingsUI.render(sr.querySelector('.dialog'), { onClose: closeSettings });
+    root.LF.settingsUI.render(sr.querySelector('.dialog'), { onClose: closeSettings, tab: opts.tab, focusRule: opts.focusRule });
     document.body.append(dialogHost);
     document.addEventListener('keydown', onKey, true);
     setTimeout(() => { const c = sr.querySelector('.close'); if (c) c.focus(); }, 50);
@@ -305,18 +305,60 @@
     log('added profile button for', key);
   }
 
+  // ---- Banner on a hidden person's or page's own pages ----------------------------
+  // Their rule doesn't apply here (see scanner.js), so say so, with a way to
+  // change it.
+  let banner = null;
+  function placeBanner() {
+    const key = /^\/(in|company|showcase|school)\//.test(location.pathname) ? R.profileKey(location.pathname) : null;
+    const r = key && ruleFor(key);
+    if (!r || r.enabled === false) { if (banner) { banner.remove(); banner = null; } return; }
+    const main = document.querySelector('main');
+    if (!main) return;
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.className = 'lf-banner';
+      const sr = banner.attachShadow({ mode: 'open' });
+      sr.innerHTML = `<style>
+        :host { all: initial; display: block; margin: 0 0 8px; }
+        .b { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 8px; background: #fff;
+          box-shadow: 0 0 0 1px rgba(140,140,140,.2), inset 4px 0 0 #fd2ec0;
+          font: 14px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: rgba(0,0,0,.75); }
+        .b svg { flex: none; color: #b0007f; }
+        .t { flex: 1; min-width: 0; }
+        button { all: unset; cursor: pointer; font-weight: 600; color: #0a66c2; padding: 4px 8px; border-radius: 4px; white-space: nowrap; }
+        button:hover { background: rgba(10,102,194,.1); text-decoration: underline; }
+        button:focus-visible { outline: 2px solid #0a66c2; }
+      </style><div class="b" role="note">${ICON(20)}<span class="t"></span><button type="button">Change in settings</button></div>`;
+      sr.querySelector('button').addEventListener('click', (e) => {
+        e.preventDefault();
+        openSettings({ tab: 'people', focusRule: banner.dataset.rule });
+      });
+    }
+    const h1 = main.querySelector('h1');
+    const name = (h1 && textOf(h1).slice(0, 60)) || key.split('/')[1];
+    const what = { mentions: `Posts and comments that mention ${name}`, both: `Posts and comments by or mentioning ${name}` }[r.match] || `Posts and comments by ${name}`;
+    banner.dataset.rule = r.id;
+    banner.shadowRoot.querySelector('.t').textContent = `${what} are hidden in your other feeds. Here on ${key.startsWith('in/') ? 'their' : 'this'} page, you see everything.`;
+    // Above the profile header card (or at the top of the page).
+    const card = profileBtn && profileBtn.isConnected && profileBtn.closest('section, .artdeco-card, [data-view-name*="profile"]');
+    const anchor = card && main.contains(card) ? card : main.firstElementChild;
+    if (anchor && banner.nextElementSibling !== anchor && anchor !== banner) anchor.before(banner);
+  }
+
   function start() {
     store.onDead(() => {
       // Leave the page as it is, minus our buttons that can no longer work.
       closeSettings();
       if (chip) chip.remove();
       if (profileBtn) profileBtn.remove();
+      if (banner) banner.remove();
       for (const el of document.querySelectorAll('[data-lf-menu-item]')) el.remove();
     });
     watchMoreMenu();
-    store.load().then((s) => { profiles = s.profiles; placeProfileButton(); });
-    store.onChange((s) => { profiles = s.profiles; updateProfileButton(); });
-    root.LF.scanner.onCount((n) => { placeChip(n); placeProfileButton(); });
+    store.load().then((s) => { profiles = s.profiles; placeProfileButton(); placeBanner(); });
+    store.onChange((s) => { profiles = s.profiles; updateProfileButton(); placeBanner(); });
+    root.LF.scanner.onCount((n) => { placeChip(n); placeProfileButton(); placeBanner(); });
   }
 
   root.LF = Object.assign(root.LF || {}, { nav: { start, openSettings, closeSettings }, openSettings });

@@ -185,10 +185,24 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.equal(await btnText(), 'Posts hidden');
   const prof = await worker.evaluate(() => chrome.storage.sync.get('profiles').then((r) => r.profiles.map((p) => p.value)));
   assert.ok(prof.includes('https://www.linkedin.com/in/new-person/'));
+  // On their own page their posts stay, with a banner saying why.
+  await page.waitForSelector('.lf-banner', { state: 'attached' });
+  await page.waitForTimeout(500);
+  assert.equal(await page.$eval('#own-post', (el) => !!el.closest('[data-lf-state]')), false, 'their own post is shown on their page');
+  assert.match(await page.$eval('.lf-banner', (b) => b.shadowRoot.textContent), /Posts and comments by New Person are hidden in your other feeds/);
+  assert.equal(await page.$eval('.lf-banner', (b) => b.nextElementSibling.matches('section.card')), true, 'banner above the header card');
+  if (shots) await page.screenshot({ path: path.join(shots, 'profile-banner.png'), clip: { x: 220, y: 0, width: 840, height: 330 } });
+  await page.$eval('.lf-banner', (b) => b.shadowRoot.querySelector('button').click());
+  await page.waitForSelector('#lf-settings', { state: 'attached' });
+  assert.equal(await page.$eval('#lf-settings', (h) => h.shadowRoot.querySelector('#tab-people').getAttribute('aria-selected')), 'true');
+  assert.equal(await page.$eval('#lf-settings', (h) => !!h.shadowRoot.querySelector('li.rule.focus')), true, 'the rule is highlighted');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
   if (shots) await page.screenshot({ path: path.join(shots, 'profile-on.png'), clip: { x: 300, y: 0, width: 600, height: 200 } });
   await page.$eval('.lf-profile-btn', (b) => b.shadowRoot.querySelector('button').click());
   await page.waitForTimeout(400);
   assert.equal(await btnText(), 'Hide posts');
+  assert.equal(await page.$('.lf-banner'), null, 'banner gone with the rule');
   console.log('ok profile button');
 
   // Company pages: "+ Follow" with an icon, "Visit website" with hidden text, an icon-only More.
@@ -356,7 +370,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.ok(consoleLines.some((l) => /extension was reloaded/.test(l)), 'the old copy noticed the reload');
   console.log('ok survives an extension reload');
 
-  assert.deepEqual(errors, []);
+  assert.deepEqual(errors, [], JSON.stringify(errors));
   await ctx.close();
   console.log('All e2e checks passed.');
 })().catch((e) => { console.error(e); process.exit(1); });

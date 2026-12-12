@@ -137,6 +137,8 @@
     li.rule { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; }
     li.rule + li.rule { border-top: 1px solid rgba(0,0,0,.06); }
     li.rule:hover { background: rgba(0,0,0,.025); }
+    li.rule.focus { animation: lf-focus 2.4s ease-out; }
+    @keyframes lf-focus { 0%, 40% { background: #ffe3f6; } 100% { background: transparent; } }
     li.rule .v { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     li.rule .v code { font-size: 13px; background: none; padding: 0; }
     li.rule.off .v { color: rgba(0,0,0,.4); text-decoration: line-through; }
@@ -390,6 +392,7 @@
     let message = null;
     let syncOn = true;
     let tab = opts.tab || 'content';
+    let focusRule = opts.focusRule || null; // highlighted once, when opened from a profile's banner
     let syncNote = null;
     let howOpen = null; // keeps the "how rules work" box open or shut across redraws
     const panel = h('div', { class: `panel${opts.onClose ? ' dialog' : ''}` });
@@ -412,7 +415,7 @@
         const label = kind === 'profile' && parsed.key
           ? [h('span', {}, slug(parsed.key)), h('span', { class: 'kind' }, pageKind(parsed.key))]
           : [h('code', {}, r.value)];
-        return h('li', { class: `rule${r.enabled === false ? ' off' : ''}` },
+        return h('li', { class: `rule${r.enabled === false ? ' off' : ''}${r.id === focusRule ? ' focus' : ''}`, 'data-rule-id': r.id },
           kind === 'profile' ? h('span', { class: `who${isPage ? ' page' : ''}`, html: isPage ? ICON_PAGE : ICON_PERSON }) : null,
           h('span', { class: 'v', title: r.value }, label, parsed.ok ? null : h('span', { class: 'bad' }, parsed.error)),
           h('span', { class: 'chip' }, kind === 'profile'
@@ -782,6 +785,12 @@
       );
       const body = panel.querySelector('.body');
       if (body) body.scrollTop = scroll;
+      if (focusRule) {
+        const id = focusRule;
+        const li = [...panel.querySelectorAll('li[data-rule-id]')].find((x) => x.dataset.ruleId === id);
+        if (li) setTimeout(() => li.scrollIntoView({ block: 'center' }), 0);
+        focusRule = null;
+      }
     }
 
     Promise.all([store.load(), store.loadStats(), store.syncEnabled()]).then(([s, st, on]) => { settings = s; stats = st; syncOn = on; draw(); });
