@@ -169,15 +169,8 @@
     /* Plain switch rows. */
     .rows { border: 1px solid rgba(0,0,0,.08); border-radius: 8px; overflow: hidden; }
     .rows + .rows { margin-top: 10px; }
-    .langs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-    .lang { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 16px; font-weight: 600; font-size: 14px; color: rgba(0,0,0,.7); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
     .lang:hover { box-shadow: inset 0 0 0 1px rgba(0,0,0,.6); color: rgba(0,0,0,.9); }
     .lang:focus-visible { outline: 2px solid ${BLUE}; }
-    .lang[aria-pressed="true"] { background: #e8f3ff; color: #004182; box-shadow: inset 0 0 0 2px ${BLUE}; }
-    .langs.hide .lang[aria-pressed="true"] { background: #fdecef; color: #8f1b33; box-shadow: inset 0 0 0 2px #b24020; text-decoration: line-through; }
-    .ai-preview { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
-    .ai-preview .ph { flex: 0 0 220px; height: 124px; border-radius: 8px; background: #e9e5df; color: rgba(0,0,0,.6); font-weight: 600; font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 12px; box-sizing: border-box; }
-    .ai-preview .ph span { font-weight: 400; }
     .sub-hint { margin: 12px 0 0; color: rgba(0,0,0,.6); font-size: 14px; }
     .count { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: rgba(0,0,0,.75); }
     .count input { width: 56px; height: 32px; box-sizing: border-box; padding: 0 8px; border: 1px solid rgba(0,0,0,.6); border-radius: 4px; font: inherit; text-align: center; }
@@ -188,6 +181,24 @@
     .rowopt div { flex: 1; min-width: 0; }
     .rowopt b { display: block; font-weight: 600; }
     .rowopt span.sub { display: block; font-size: 12px; color: rgba(0,0,0,.6); }
+    .rowopt > label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; }
+    .rowopt .verdict { visibility: hidden; }
+    .rowopt.on .verdict { visibility: visible; }
+    /* Our own checkbox and radio: a box with a tick, a ring with a dot. */
+    .check, .radio { position: relative; display: inline-flex; flex: none; }
+    .check input, .radio input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .check .box { width: 20px; height: 20px; box-sizing: border-box; border-radius: 5px; border: 2px solid rgba(0,0,0,.45); background: #fff; display: inline-flex; align-items: center; justify-content: center; transition: background .12s, border-color .12s; }
+    .check .box svg { width: 14px; height: 14px; opacity: 0; transition: opacity .12s; }
+    .check input:checked + .box { background: ${BLUE}; border-color: ${BLUE}; }
+    .check input:checked + .box svg { opacity: 1; }
+    .radio .dot { width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(0,0,0,.45); background: #fff; transition: border-color .12s, box-shadow .12s; }
+    .radio input:checked + .dot { border-color: ${BLUE}; box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 10px ${BLUE}; }
+    .rowopt:hover .box, .rowopt:hover .dot, .opt:hover .box { border-color: rgba(0,0,0,.75); }
+    .rowopt:hover input:checked + .box, .opt:hover input:checked + .box { border-color: ${BLUE}; }
+    .check input:focus-visible + .box, .radio input:focus-visible + .dot { outline: 2px solid ${BLUE}; outline-offset: 2px; }
+    .rowopt .count { margin: 0; }
+    .rowopt.has-extra > label { flex: 0 1 auto; }
+    .rowopt .count input { height: 28px; width: 52px; }
     .samples { display: grid; gap: 6px; }
     .sample { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 8px; border-radius: 6px; background: rgba(0,0,0,.03); }
     .sample .txt { flex: 1; min-width: 0; }
@@ -209,11 +220,11 @@
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
     .opt { position: relative; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.1); cursor: pointer; background: #fff; transition: box-shadow .15s; }
     .opt:hover { box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 2px 6px rgba(0,0,0,.08); }
-    .opt.on { box-shadow: 0 0 0 2px ${GREEN}; }
+    .opt.on { box-shadow: 0 0 0 2px ${BLUE}; }
     .opt .pic { position: relative; }
     .opt .pic svg { display: block; width: 100%; height: auto; transition: opacity .2s, filter .2s; }
     .opt.on .pic svg { opacity: .35; filter: grayscale(1); }
-    .opt .tag { position: absolute; top: 8px; left: 8px; display: none; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #fff; background: ${PINK}; border-radius: 10px; padding: 2px 8px; text-transform: uppercase; letter-spacing: .02em; }
+    .opt .tag { position: absolute; top: 8px; left: 8px; display: none; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #b0007f; background: #ffe3f6; border-radius: 10px; padding: 2px 8px; text-transform: uppercase; letter-spacing: .02em; }
     .opt.on .tag { display: inline-flex; }
     .opt .meta { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px 12px; }
     .opt .meta div { flex: 1; min-width: 0; }
@@ -491,45 +502,72 @@
           h('span', { class: 'track' })));
     }
 
+    const TICK = '<svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+    const checkbox = (checked, label, onchange) => h('span', { class: 'check' },
+      h('input', { type: 'checkbox', checked, 'aria-label': label, onchange: (e) => onchange(e.target.checked) }),
+      h('span', { class: 'box', html: TICK }));
+
+    // A "hide this" choice: checkbox on the left, the same Hidden tag as in
+    // the keyword examples on the right once it's ticked.
+    function checkRow(title, sub, checked, onchange) {
+      return h('label', { class: `rowopt${checked ? ' on' : ''}` },
+        checkbox(checked, title, onchange),
+        h('div', {}, h('b', {}, title), sub ? h('span', { class: 'sub' }, sub) : null),
+        h('span', { class: 'verdict hide' }, 'Hidden'));
+    }
+
+    // One of several: radio rows. `extra` (optional, per option) sits after
+    // the label, outside it, so typing in it doesn't re-pick the option.
+    function radioRows(name, options, value, onpick) {
+      return h('div', { class: 'rows', role: 'radiogroup', 'aria-label': name }, options.map(([v, title, sub, extra]) =>
+        h('div', { class: `rowopt${value === v ? ' on' : ''}${extra ? ' has-extra' : ''}` },
+          h('label', {},
+            h('span', { class: 'radio' },
+              h('input', { type: 'radio', name, value: v, checked: value === v, onchange: () => onpick(v) }),
+              h('span', { class: 'dot' })),
+            h('div', {}, h('b', {}, title), sub ? h('span', { class: 'sub' }, sub) : null)),
+          extra || null)));
+    }
+
     function optionCard(title, sub, pic, checked, onchange) {
       return h('label', { class: `opt${checked ? ' on' : ''}` },
         h('div', { class: 'pic' }, h('span', { html: pic }), h('span', { class: 'tag' }, 'Hidden')),
         h('div', { class: 'meta' },
-          h('div', {}, h('b', {}, title), h('span', {}, sub)),
-          h('span', { class: 'switch small' },
-            h('input', { type: 'checkbox', role: 'switch', checked, 'aria-label': title, onchange: (e) => onchange(e.target.checked) }),
-            h('span', { class: 'track' }))));
+          checkbox(checked, title, onchange),
+          h('div', {}, h('b', {}, title), h('span', {}, sub))));
     }
 
-    function seg(label, options, value, onpick) {
-      return h('div', { class: 'seg', role: 'group', 'aria-label': label },
-        options.map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(value === k), onclick: () => onpick(k) }, l)));
-    }
 
     function languageSection() {
       const L = settings.language;
       const uiLang = R.baseLang(navigator.language);
-      const list = [...new Set([uiLang, ...L.langs, ...LANGUAGES])].filter((c) => LANGUAGES.includes(c) || L.langs.includes(c));
+      const name = (c) => R.languageName(c, 'en');
+      const left = [...new Set([uiLang, ...LANGUAGES])].filter((c) => LANGUAGES.includes(c) && !L.langs.includes(c))
+        .sort((a, b) => (a === uiLang ? -1 : b === uiLang ? 1 : name(a).localeCompare(name(b))));
+      const pick = h('select', { 'aria-label': 'Language' }, left.map((c) => h('option', { value: c }, name(c))));
+      const add = () => pick.value && save((s) => { s.language.langs = [...s.language.langs, pick.value]; });
       return h('section', {},
         h('h2', {}, 'Languages'),
         h('p', { class: 'hint' }, 'Chrome tells which language a post is in, right on your computer. Very short posts are left alone.'),
-        seg('Languages', [['off', 'Off'], ['only', 'Show only…'], ['hide', 'Hide…']], L.mode, (k) => save((s) => {
+        radioRows('Languages', [
+          ['off', 'Off', 'All languages are shown.'],
+          ['only', 'Show only these languages', 'Everything else is hidden.'],
+          ['hide', 'Hide these languages', 'Everything else is shown.'],
+        ], L.mode, (k) => save((s) => {
           s.language.mode = k;
-          if (k === 'only' && !s.language.langs.length) s.language.langs = [uiLang];
+          if (k !== 'off' && !s.language.langs.length && k === 'only') s.language.langs = [uiLang];
         })),
         L.mode === 'off' ? null : [
-          h('p', { class: 'sub-hint' }, L.mode === 'only'
-            ? 'Show posts and comments in these languages, hide the rest:'
-            : 'Hide posts and comments in these languages:'),
-          h('div', { class: `langs${L.mode === 'hide' ? ' hide' : ''}`, role: 'group', 'aria-label': 'Languages' },
-            list.map((c) => h('button', {
-              class: 'lang', type: 'button', 'aria-pressed': String(L.langs.includes(c)),
-              onclick: () => save((s) => {
-                const on = s.language.langs.includes(c);
-                s.language.langs = on ? s.language.langs.filter((x) => x !== c) : [...s.language.langs, c];
-              }),
-            }, R.languageName(c, 'en')))),
-          !L.langs.length ? h('p', { class: 'sub-hint' }, 'Pick at least one language.') : null,
+          h('div', { class: 'add', style: 'margin-top:12px' }, pick, h('button', { class: 'btn primary', type: 'button', onclick: add, disabled: !left.length }, 'Add')),
+          L.langs.length
+            ? h('ul', { class: 'rules' }, L.langs.map((c) => h('li', { class: 'rule' },
+              h('span', { class: 'v' }, name(c)),
+              L.mode === 'hide' ? h('span', { class: 'verdict hide' }, 'Hidden') : h('span', { class: 'verdict show' }, 'Shown'),
+              h('button', {
+                class: 'x', type: 'button', title: 'Remove', 'aria-label': `Remove ${name(c)}`,
+                onclick: () => save((s) => { s.language.langs = s.language.langs.filter((x) => x !== c); }),
+              }, '✕'))))
+            : h('p', { class: 'empty' }, 'No languages yet. Add one above.'),
         ]);
     }
 
@@ -539,36 +577,38 @@
         h('h2', {}, 'Badges'),
         h('p', { class: 'hint' }, 'Hide posts and comments by people with these badges.'),
         h('div', { class: 'rows' }, BADGE_OPTIONS.map(([id, title, sub]) =>
-          switchRow(title, sub, !!b[id], (on) => save((s) => { s.badges[id] = on; })))),
+          checkRow(title, sub, !!b[id], (on) => save((s) => { s.badges[id] = on; })))),
         h('div', { class: 'rows' },
-          switchRow('Hide the badges themselves', 'Keep the posts, just take the badges off the names.', !!b.icons, (on) => save((s) => { s.badges.icons = on; }))));
+          checkRow('The badges themselves', 'Keep the posts, just take the badges off the names.', !!b.icons, (on) => save((s) => { s.badges.icons = on; }))));
     }
 
     function emojiSection() {
       const E = settings.emoji;
+      const max = h('label', { class: 'count' },
+        h('input', {
+          type: 'number', min: '0', max: '99', value: String(E.max), 'aria-label': 'Most emojis allowed',
+          onchange: (e) => save((s) => { s.emoji.max = Math.max(0, Math.min(99, parseInt(e.target.value, 10) || 0)); s.emoji.mode = 'more'; }),
+        }), 'emojis');
       return h('section', {},
         h('h2', {}, 'Emojis'),
         h('p', { class: 'hint' }, 'For feeds that look like a slot machine 🎰🚀🔥.'),
-        seg('Emojis', [['off', 'Off'], ['any', 'Any emoji'], ['more', 'Too many']], E.mode, (k) => save((s) => { s.emoji.mode = k; })),
-        E.mode === 'any' ? h('p', { class: 'sub-hint' }, 'Hide posts and comments with even one emoji in the text.') : null,
-        E.mode === 'more' ? h('label', { class: 'count' }, 'Hide posts and comments with more than',
-          h('input', {
-            type: 'number', min: '0', max: '99', value: String(E.max), 'aria-label': 'Most emojis allowed',
-            onchange: (e) => save((s) => { s.emoji.max = Math.max(0, Math.min(99, parseInt(e.target.value, 10) || 0)); }),
-          }), 'emojis') : null);
+        radioRows('Emojis', [
+          ['off', 'Off', 'Emojis don’t matter.'],
+          ['any', 'Hide anything with an emoji', 'Even one, in the written text.'],
+          ['more', 'Hide anything with more than', 'Emojis in names don’t count.', max],
+        ], E.mode, (k) => save((s) => { s.emoji.mode = k; })));
     }
 
     function aiImageSection() {
-      const mode = settings.aiImages.mode;
       return h('section', {},
         h('h2', {}, 'AI images'),
         h('p', { class: 'hint' }, 'Images that LinkedIn marks with the ', h('b', {}, 'CR'),
           ' (Content Credentials) badge in their corner, which says they were made or edited with AI.'),
-        seg('AI images', [['off', 'Off'], ['image', 'Hide the image'], ['post', 'Hide the post']], mode, (k) => save((s) => { s.aiImages.mode = k; })),
-        mode === 'image' ? h('div', { class: 'ai-preview' },
-          h('div', { class: 'ph' }, `AI-generated image hidden by ${CONFIG.name}`, h('br'), h('span', {}, 'Click to show')),
-          h('p', { class: 'sub-hint', style: 'margin:0' }, 'The post stays. The image turns into this grey box until you click it.')) : null,
-        mode === 'post' ? h('p', { class: 'sub-hint' }, ['Posts and comments with an AI image are hidden like any other rule: ', h('i', {}, 'Post hidden · has an AI-generated image'), '.']) : null);
+        radioRows('AI images', [
+          ['off', 'Off', 'AI images are shown.'],
+          ['image', 'Hide the image', `A grey box says “AI-generated image hidden by ${CONFIG.name}”. Click it to see the image.`],
+          ['post', 'Hide the whole post', 'Like any other rule: “Post hidden · has an AI-generated image”.'],
+        ], settings.aiImages.mode, (k) => save((s) => { s.aiImages.mode = k; })));
     }
 
     function syncSection() {
@@ -695,9 +735,9 @@
 
           h('section', {},
             h('h2', {}, 'Ads and boxes'),
-            h('p', { class: 'hint' }, 'Switch on what you’d rather not see.'),
+            h('p', { class: 'hint' }, 'Tick what you’d rather not see.'),
             h('div', { class: 'rows' }, PANEL_OPTIONS.map(([id, title, sub]) =>
-              switchRow(title, sub, !!settings.panels[id], (on) => save((s) => { s.panels[id] = on; }))))),
+              checkRow(title, sub, !!settings.panels[id], (on) => save((s) => { s.panels[id] = on; }))))),
 
           h('section', {},
             h('h2', {}, 'Pictures'),
