@@ -28,15 +28,52 @@
     return s;
   }
 
+  // ---- Surviving an extension reload ------------------------------------------
+  // When the extension is reloaded or updated, LinkedIn tabs that were already
+  // open keep running this old copy, but every chrome.* call now throws
+  // "Extension context invalidated". So: check before calling, catch what
+  // slips through, and tell everyone once, so they can stop their timers and
+  // observers. The page keeps what it shows; a reload brings the new version.
+  let dead = false;
+  const deadListeners = new Set();
+  function alive() {
+    if (dead) return false;
+    let ok = false;
+    try { ok = !!(globalThis.chrome && chrome.runtime && chrome.runtime.id); } catch (e) { ok = false; }
+    if (!ok) die();
+    return ok;
+  }
+  function die() {
+    if (dead) return;
+    dead = true;
+    clearTimeout(timer);
+    queue = [];
+    console.debug('[LF] extension was reloaded or removed; this page stops filtering until it is reloaded');
+    for (const fn of deadListeners) { try { fn(); } catch (e) { /* keep going */ } }
+  }
+  const onDead = (fn) => { if (dead) fn(); else deadListeners.add(fn); };
+  const isGone = (e) => /context invalidated|Extension context|message port closed/i.test(String(e && e.message));
+
+  // Runs a chrome.* call; returns `fallback` instead if the extension is gone.
+  async function guard(fn, fallback) {
+    if (!alive()) return fallback;
+    try {
+      return await fn();
+    } catch (e) {
+      if (isGone(e) || !alive()) { die(); return fallback; }
+      throw e;
+    }
+  }
+
   async function load() {
-    const raw = await chrome.storage.sync.get(['settings', ...LIST_KEYS]);
-    return withDefaults(raw);
+    const raw = await guard(() => chrome.storage.sync.get(['settings', ...LIST_KEYS]), {});
+    return withDefaults(raw || {});
   }
 
   // Saves a full settings object (as load() returns it).
   async function save(settings) {
     const { keywords, profiles, ...rest } = settings;
-    await chrome.storage.sync.set({ settings: rest, keywords: keywords || [], profiles: profiles || [] });
+    await guard(() => chrome.storage.sync.set({ settings: rest, keywords: keywords || [], profiles: profiles || [] }));
   }
 
   async function update(fn) {
@@ -48,19 +85,21 @@
 
   // Calls fn(settings) whenever settings change, here or in another tab.
   function onChange(fn) {
+    if (!alive()) return;
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'sync') load().then(fn);
+      if (area === 'sync' && alive()) load().then(fn);
     });
   }
 
   function onStatsChange(fn) {
+    if (!alive()) return;
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes.stats) fn(changes.stats.newValue || S.empty());
     });
   }
 
   async function loadStats() {
-    const { stats } = await chrome.storage.local.get('stats');
+    const { stats } = (await guard(() => chrome.storage.local.get('stats'), {})) || {};
     return stats && stats.days ? stats : S.empty();
   }
 
@@ -71,6 +110,7 @@
   let queue = [];
   let timer = null;
   function recordHit(hit) {
+    if (dead) return;
     queue.push(hit);
     if (!timer) timer = setTimeout(flush, 2000);
   }
@@ -78,8 +118,10 @@
     timer = null;
     const hits = queue;
     queue = [];
-    if (!hits.length) return;
-    const { stats, seen } = await chrome.storage.local.get(['stats', 'seen']);
+    if (!hits.length || !alive()) return;
+    const got = await guard(() => chrome.storage.local.get(['stats', 'seen']), null);
+    if (!got) return;
+    const { stats, seen } = got;
     let s = stats && stats.days ? stats : S.empty();
     const seenList = Array.isArray(seen) ? seen : [];
     const seenSet = new Set(seenList);
@@ -88,18 +130,21 @@
       if (h.key) { seenSet.add(h.key); seenList.push(h.key); }
       s = S.record(s, h);
     }
-    await chrome.storage.local.set({ stats: s, seen: seenList.slice(-SEEN_MAX) });
+    await guard(() => chrome.storage.local.set({ stats: s, seen: seenList.slice(-SEEN_MAX) }));
   }
 
   async function resetStats() {
-    await chrome.storage.local.set({ stats: S.empty(), seen: [] });
+    await guard(() => chrome.storage.local.set({ stats: S.empty(), seen: [] }));
   }
+
+  const version = () => { try { return chrome.runtime.getManifest().version; } catch (e) { return '?'; } };
+  const assetUrl = (path) => { try { return chrome.runtime.getURL(path); } catch (e) { return ''; } };
 
   // Everything, as one JSON-friendly object, for the backup file.
   async function exportAll() {
     return {
       app: root.LF.CONFIG ? root.LF.CONFIG.name : 'DiffFilter',
-      version: chrome.runtime.getManifest().version,
+      version: version(),
       exported: new Date().toISOString(),
       settings: await load(),
       stats: await loadStats(),
@@ -109,12 +154,12 @@
   async function importAll(data) {
     if (!data || typeof data !== 'object' || !data.settings) throw new Error('This file is not a settings backup.');
     await save(withDefaults({ settings: data.settings, keywords: data.settings.keywords, profiles: data.settings.profiles }));
-    if (data.stats && data.stats.days) await chrome.storage.local.set({ stats: data.stats });
+    if (data.stats && data.stats.days) await guard(() => chrome.storage.local.set({ stats: data.stats }));
   }
 
   const newId = () => Math.random().toString(36).slice(2, 10);
 
   root.LF = Object.assign(root.LF || {}, {
-    store: { DEFAULTS, load, save, update, onChange, onStatsChange, loadStats, recordHit, resetStats, exportAll, importAll, newId },
+    store: { DEFAULTS, load, save, update, onChange, onStatsChange, loadStats, recordHit, resetStats, exportAll, importAll, newId, alive, onDead, version, assetUrl },
   });
 })(globalThis);

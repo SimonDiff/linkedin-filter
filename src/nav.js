@@ -20,7 +20,22 @@
   function onKey(e) {
     if (e.key === 'Escape') { e.stopPropagation(); closeSettings(); }
   }
+  // After the extension is reloaded, this old copy can't reach its settings
+  // any more: say so instead of failing silently.
+  function toast(text) {
+    const t = document.createElement('div');
+    t.textContent = text;
+    Object.assign(t.style, {
+      position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', zIndex: '2147483000',
+      background: '#1d2226', color: '#fff', font: '14px/1.4 -apple-system, system-ui, sans-serif', padding: '10px 16px', borderRadius: '8px',
+      boxShadow: '0 4px 12px rgba(0,0,0,.3)',
+    });
+    document.body.append(t);
+    setTimeout(() => t.remove(), 5000);
+  }
+
   function openSettings() {
+    if (!store.alive()) { toast(`${CONFIG.name} was updated. Reload the page to use it.`); return; }
     if (dialogHost) return;
     dialogHost = document.createElement('div');
     dialogHost.id = 'lf-settings';
@@ -128,7 +143,7 @@
   function watchMoreMenu() {
     document.addEventListener('click', (e) => {
       const btn = e.target.closest && e.target.closest('button, a, [role="button"]');
-      if (!isMoreButton(btn)) return;
+      if (!isMoreButton(btn) || !store.alive()) return;
       let tries = 0;
       const poll = () => {
         const menu = findMenu(btn);
@@ -211,7 +226,10 @@
   // showcase or school page: one click hides everything they post.
   let profileBtn = null;
   let profiles = [];
-  const ACTION = /^(Follow|Following|Message|Connect|Pending|More|Visit website|Segui|Segui già|Messaggio|Collegati|In attesa|Altro|Visita il sito web)$/i;
+  // Header buttons of people and pages. Prefix match: company pages say
+  // "+ Follow", "Visit website (opens in a new window)", "View jobs"…
+  const ACTION = /^(Follow|Following|Message|Connect|Pending|More|Visit website|View jobs|Contact us|Learn more|Sign up|Register|Segui|Messaggio|Collegati|In attesa|Altro|Visita il sito web|Visualizza offerte di lavoro)\b/i;
+  const actionText = (b) => textOf(b).replace(/^[^\p{L}]+/u, '');
   const OWN_PROFILE = /^(Add profile section|Enhance profile|Open to|Aggiungi sezione del profilo|Disponibile per)/i;
 
   const ruleFor = (key) => profiles.find((r) => R.parseProfile(r.value).key === key);
@@ -263,23 +281,38 @@
     if (!key) return;
     if (profileBtn && profileBtn.isConnected) { updateProfileButton(); return; }
     const top = (el) => el.getBoundingClientRect().top + scrollY;
-    const buttons = [...document.querySelectorAll('main button, main a[role="button"], main a[href]')]
-      .filter((b) => top(b) < 900 && visible(b));
+    const scope = document.querySelector('main') || document.body;
+    const buttons = [...scope.querySelectorAll('button, a[role="button"], a[href]')]
+      .filter((b) => top(b) < 900 && visible(b) && !b.closest('header, nav, aside, .lf-profile-btn'));
     if (buttons.some((b) => OWN_PROFILE.test(textOf(b)))) return; // your own profile
-    const actions = buttons.filter((b) => ACTION.test(textOf(b)) || ACTION.test((b.getAttribute('aria-label') || '').split(' ')[0]));
+    const actions = buttons.filter((b) => ACTION.test(actionText(b)) || ACTION.test((b.getAttribute('aria-label') || '').trim()));
     if (!actions.length) return;
-    let a = actions[0];
-    while (a.parentElement && !a.parentElement.matches('main') && actions.filter((x) => a.parentElement.contains(x)).length < 2) a = a.parentElement;
-    const row = a.parentElement;
-    if (!row || row.matches('main')) return;
     profileBtn = profileBtn || makeProfileButton();
     profileBtn.dataset.key = key;
-    row.append(profileBtn);
+    // The row holding the first two header buttons; with a single button
+    // (some pages only have Follow), right after it.
+    let a = actions[0];
+    while (a.parentElement && a.parentElement !== scope && actions.filter((x) => a.parentElement.contains(x)).length < 2) a = a.parentElement;
+    if (actions.length > 1 && a.parentElement && a.parentElement !== scope) {
+      a.parentElement.append(profileBtn);
+    } else {
+      let b = actions[0];
+      while (b.parentElement && b.parentElement !== scope && b.parentElement.children.length === 1) b = b.parentElement;
+      profileBtn.style.marginLeft = '8px';
+      b.after(profileBtn);
+    }
     updateProfileButton();
     log('added profile button for', key);
   }
 
   function start() {
+    store.onDead(() => {
+      // Leave the page as it is, minus our buttons that can no longer work.
+      closeSettings();
+      if (chip) chip.remove();
+      if (profileBtn) profileBtn.remove();
+      for (const el of document.querySelectorAll('[data-lf-menu-item]')) el.remove();
+    });
     watchMoreMenu();
     store.load().then((s) => { profiles = s.profiles; placeProfileButton(); });
     store.onChange((s) => { profiles = s.profiles; updateProfileButton(); });

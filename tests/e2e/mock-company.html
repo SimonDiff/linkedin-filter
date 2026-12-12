@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- A rough stand-in for a LinkedIn company page header, for tests/e2e/run.js. Not LinkedIn's real markup. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Acme | LinkedIn</title>
+<style>
+  body { margin: 0; background: #f4f2ee; font: 14px/1.4 -apple-system, system-ui, sans-serif; }
+  main { width: 800px; margin: 24px auto; }
+  .card { background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(140,140,140,.2); padding: 24px; }
+  h1 { font-size: 24px; margin: 0; }
+  .row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .row a, .row button { all: unset; cursor: pointer; height: 32px; padding: 0 16px; border-radius: 16px; font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; gap: 4px; }
+  .p { background: #0a66c2; color: #fff; } .s { box-shadow: inset 0 0 0 1px #0a66c2; color: #0a66c2; } .t { box-shadow: inset 0 0 0 1px rgba(0,0,0,.6); color: rgba(0,0,0,.75); }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style></head>
+<body><main><section class="card">
+  <h1>Acme</h1><p>Software Development · 1,234 followers</p>
+  <div class="row">
+    <div><div><button class="p"><span aria-hidden="true">+</span> <span>Follow</span></button></div></div>
+    <div><a class="s" href="https://acme.example/">Visit website <span class="vh">opens in a new window</span></a></div>
+    <div><button class="t" aria-label="More options">…</button></div>
+  </div>
+</section></main></body></html>

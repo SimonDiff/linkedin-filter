@@ -359,9 +359,10 @@
 
   let timer = null;
   function schedule() {
-    if (timer) return;
+    if (timer || !observer) return;
     timer = setTimeout(() => {
       timer = null;
+      if (!store.alive()) return;
       try { scan(); } catch (e) { log('scan failed', e); }
     }, CONFIG.scanDelay);
   }
@@ -382,10 +383,22 @@
     schedule();
   }
 
+  let observer = null;
+  function stop() {
+    if (observer) observer.disconnect();
+    observer = null;
+    clearTimeout(timer);
+    timer = null;
+    countListeners.clear();
+  }
+
   function start(initial) {
     injectStyle();
     update(initial);
-    new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+    observer = new MutationObserver(schedule);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    store.onDead(stop);
+    schedule();
     log('watching, rules:', compiled.length);
   }
 
