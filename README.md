@@ -33,8 +33,8 @@ DiffFilter is an independent project, not affiliated with or endorsed by LinkedI
 
 Add rules one at a time in the settings. Each rule can hide posts, comments, or both, and works on its own:
 an item is hidden as soon as any rule matches. The settings show worked examples of each kind of rule, with sample
-posts marked *Hidden* or *Shown*, and a box to try a rule on your own text. Buttons under the field add the syntax
-for you: **Exact phrase**, **Starts with**, **And**, **Or**, **Not**.
+posts marked *Hidden* or *Shown*, and a box to try a rule on your own text. A small toolbar inside the field adds the syntax
+for you: **Exact**, **Starts with**, **And**, **Or**, **Not**.
 
 | Rule | Hides text that has |
 |---|---|
@@ -76,7 +76,8 @@ A rule hides posts and comments by that person or page. It also hides posts wher
 6. Open LinkedIn, or reload any LinkedIn tab that was already open.
 
 **To update:** download the ZIP again, replace the old folder with the new one, then click the ↻ reload icon on the
-extension's card in `chrome://extensions` and reload LinkedIn. Your settings and stats stay.
+extension's card in `chrome://extensions` and reload LinkedIn. Your settings and stats stay. LinkedIn tabs left open
+keep the old copy, which stops quietly and asks you to reload the page if you open its settings.
 
 ## Your data
 

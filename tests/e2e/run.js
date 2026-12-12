@@ -12,6 +12,8 @@ const { chromium } = require('playwright');
 const EXT = path.resolve(__dirname, '../..');
 const MOCK = fs.readFileSync(path.join(__dirname, 'mock-feed.html'), 'utf8');
 const PROFILE = fs.readFileSync(path.join(__dirname, 'mock-profile.html'), 'utf8');
+const pageFor = (p) => (p.startsWith('/in/') ? PROFILE : p.startsWith('/company/') ? COMPANY : MOCK);
+const COMPANY = fs.readFileSync(path.join(__dirname, 'mock-company.html'), 'utf8');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
@@ -23,7 +25,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     deviceScaleFactor: shots ? 2 : 1,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
   });
-  await ctx.route('https://www.linkedin.com/**', (r) => r.fulfill({ contentType: 'text/html', body: new URL(r.request().url()).pathname.startsWith('/in/') ? PROFILE : MOCK }));
+  await ctx.route('https://www.linkedin.com/**', (r) => r.fulfill({ contentType: 'text/html', body: pageFor(new URL(r.request().url()).pathname) }));
   await ctx.route('https://media.licdn.com/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
   const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
 
@@ -165,6 +167,44 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.waitForTimeout(400);
   assert.equal(await btnText(), 'Hide posts');
   console.log('ok profile button');
+
+  // Company pages: "+ Follow" with an icon, "Visit website" with hidden text, an icon-only More.
+  await page.goto('https://www.linkedin.com/company/acme/');
+  await page.waitForSelector('.lf-profile-btn', { state: 'attached' });
+  assert.equal(await btnText(), 'Hide posts');
+  assert.equal(await page.$eval('.lf-profile-btn', (b) => b.parentElement.classList.contains('row')), true);
+  if (shots) await page.screenshot({ path: path.join(shots, 'company.png'), clip: { x: 300, y: 0, width: 700, height: 200 } });
+  await page.$eval('.lf-profile-btn', (b) => b.shadowRoot.querySelector('button').click());
+  await page.waitForTimeout(400);
+  const comp = await worker.evaluate(() => chrome.storage.sync.get('profiles').then((r) => r.profiles.map((p) => p.value)));
+  assert.ok(comp.includes('https://www.linkedin.com/company/acme/'), JSON.stringify(comp));
+  await page.$eval('.lf-profile-btn', (b) => b.shadowRoot.querySelector('button').click());
+  await page.waitForTimeout(400);
+  console.log('ok company button');
+
+  // Reloading the extension while LinkedIn stays open: the old copy in the
+  // page must go quiet, not throw "Extension context invalidated".
+  await page.goto('https://www.linkedin.com/feed/');
+  await page.waitForSelector('[data-lf-state]', { state: 'attached' });
+  const consoleLines = [];
+  page.on('console', (m) => consoleLines.push(m.text()));
+  await page.evaluate(() => {
+    // A new matching post, so a stats write is queued (written after 2 s)...
+    const feed = document.querySelector('[data-testid="mainFeed"]');
+    const item = document.createElement('div');
+    item.innerHTML = '<div class="card" id="p-late"><a href="/in/late/">Late</a><p data-view-name="feed-commentary">More crypto news</p></div>';
+    feed.append(item);
+  });
+  await page.waitForTimeout(400);
+  await worker.evaluate(() => chrome.runtime.reload()).catch(() => {}); // ...and the extension reloads before it
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => document.querySelector('[data-testid="mainFeed"]').append(document.createElement('div'))); // more page changes
+  await page.click('#more');
+  await page.waitForTimeout(800);
+  const invalid = consoleLines.filter((l) => /context invalidated/i.test(l));
+  assert.deepEqual(invalid, [], 'errors after the extension was reloaded');
+  assert.ok(consoleLines.some((l) => /extension was reloaded/.test(l)), 'the old copy noticed the reload');
+  console.log('ok survives an extension reload');
 
   assert.deepEqual(errors, []);
   await ctx.close();

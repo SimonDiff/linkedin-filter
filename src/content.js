@@ -2,7 +2,7 @@
 // they change (in the settings dialog, the options page or another tab).
 (function (root) {
   const { store, scanner, nav } = root.LF;
-  document.documentElement.dataset.lfVersion = chrome.runtime.getManifest().version;
+  document.documentElement.dataset.lfVersion = store.version();
 
   store.load().then((settings) => {
     scanner.start(settings);
@@ -11,7 +11,9 @@
   });
 
   // The toolbar icon asks the open LinkedIn tab to show its settings dialog.
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (msg && msg.type === 'lf:open-settings') nav.openSettings();
-  });
+  if (store.alive()) {
+    chrome.runtime.onMessage.addListener((msg) => {
+      if (msg && msg.type === 'lf:open-settings') nav.openSettings();
+    });
+  }
 })(globalThis);
