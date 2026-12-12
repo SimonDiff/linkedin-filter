@@ -27,7 +27,7 @@
   const prefixed = (prefix, list) => list.split(',').map((s) => `${prefix} ${s.trim()}`).join(',\n');
 
   const CSS = `
-    [data-lf-state="collapsed"], [data-lf-state="removed"] { display: none !important; }
+    [data-lf-state="collapsed"], [data-lf-state="removed"], [data-lf-ghost] { display: none !important; }
     .lf-bar { display: block; }
     ${prefixed('html[data-lf-avatars~="people"]', CONFIG.avatarImage)} { content: ${SILHOUETTE} !important; }
     ${prefixed('html[data-lf-avatars~="logos"]', CONFIG.logoImage)} { content: ${LOGO} !important; }
@@ -445,7 +445,30 @@
       if (!t || !t.isConnected) bar.remove();
       else if (bar.nextSibling !== t && t.dataset.lfState && t.dataset.lfState !== 'removed') t.before(bar);
     }
+    sweepGhosts();
   }
+
+  // LinkedIn sometimes leaves an empty frame right after an item (ads have
+  // one). Once the item is hidden, that frame shows as a stray second line
+  // under the collapsed bar, so it's hidden too, for as long as it's empty
+  // and the item before it is hidden.
+  const isHidden = (n) => !!n && (n.dataset.lfState === 'collapsed' || n.dataset.lfState === 'removed');
+  function isGhost(n) {
+    if (n.classList.contains('lf-bar') || n.dataset.lfState || n.textContent.trim()) return false;
+    if (n.querySelector('img, video, iframe, canvas, svg, button, a, input')) return false;
+    const r = n.getBoundingClientRect();
+    return getComputedStyle(n).display === 'contents' || r.height < 24;
+  }
+  function sweepGhosts() {
+    for (const g of document.querySelectorAll('[data-lf-ghost]')) {
+      if (!isHidden(g.previousElementSibling) || !isGhost(g)) delete g.dataset.lfGhost;
+    }
+    for (const t of document.querySelectorAll('[data-lf-state="collapsed"], [data-lf-state="removed"]')) {
+      const n = t.nextElementSibling;
+      if (n && !('lfGhost' in n.dataset) && isGhost(n)) n.dataset.lfGhost = '';
+    }
+  }
+
 
   function handle(el, kind, panelHit) {
     const fp = fingerprint(el);

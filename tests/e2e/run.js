@@ -58,6 +58,13 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await check('#p-crypto', 'collapsed', /^Post hidden · mentions “crypto”$/);
   await check('#p-person', 'collapsed', /^Post hidden · by Growth Guru$/);
   await check('#p-ad', 'collapsed', /^Post hidden · it’s an ad$/);
+  // The ad's empty frame after it would draw a second line under the bar.
+  assert.equal(await page.$eval('#ad-frame > .card', (c) => c.getBoundingClientRect().height), 0, 'empty frame after the ad is hidden');
+  await page.$eval('#ad-frame > .card', (c) => { c.textContent = 'Now with content'; });
+  await page.waitForTimeout(500);
+  assert.ok(await page.$eval('#ad-frame > .card', (c) => c.getBoundingClientRect().height) > 0, 'a frame that fills up comes back');
+  await page.$eval('#ad-frame > .card', (c) => { c.textContent = ''; });
+  await page.waitForTimeout(500);
   await check('#p-ok p', null); // keyword only in a comment, person only @mentioned
   await check('#c-crypto', 'collapsed', /^Comment hidden · mentions “crypto”$/);
   await check('#c-ok', null);

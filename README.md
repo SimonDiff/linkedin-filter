@@ -40,8 +40,8 @@ DiffFilter is an independent project, not affiliated with or endorsed by LinkedI
 
 Add rules one at a time in the settings. Each rule can hide posts, comments, or both, and works on its own:
 an item is hidden as soon as any rule matches. The settings show worked examples of each kind of rule, with sample
-posts marked *Hidden* or *Shown*, and a box to try a rule on your own text. A small toolbar inside the field adds the syntax
-for you: **Exact**, **Starts with**, **And**, **Or**, **Not**.
+posts marked *Hidden* or *Shown*, and a box to try a rule on your own text. Buttons under the field add the syntax
+for you: **Exact phrase**, **Starts with**, **And**, **Or**, **Not**.
 
 | Rule | Hides text that has |
 |---|---|

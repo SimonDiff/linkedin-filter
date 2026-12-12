@@ -101,6 +101,7 @@
     .mode-preview p { margin: 0; font-size: 13px; color: rgba(0,0,0,.7); }
 
     /* Add row. */
+    .add { display: flex; gap: 8px; margin: 4px 0 6px; }
     input[type=text], textarea { font: inherit; min-width: 0; border: 1px solid rgba(0,0,0,.6); border-radius: 4px; padding: 0 12px; background: #fff; color: inherit; }
     input[type=text] { flex: 1; height: 36px; }
     textarea { width: 100%; padding: 8px 12px; resize: vertical; min-height: 56px; }
@@ -117,6 +118,7 @@
     .btn.danger { color: #cc1016; }
     .btn.danger:hover { background: rgba(204,16,22,.08); }
     .btn:focus-visible, .close:focus-visible, .x:focus-visible { outline: 2px solid ${BLUE}; outline-offset: 1px; }
+    .add .btn { height: 36px; border-radius: 18px; }
     .msg { font-size: 12px; margin: 0 0 8px; color: rgba(0,0,0,.6); }
     .msg.err { color: #cc1016; }
     .msg.ok { color: ${GREEN}; }
@@ -155,25 +157,13 @@
     .ex-head span { flex: 1; min-width: 0; font-size: 13px; color: rgba(0,0,0,.7); }
     .sample .txt b { font-weight: 700; color: rgba(0,0,0,.9); }
     .sample.hidden .txt b { color: rgba(0,0,0,.55); }
-    /* A rule field: the input, with a toolbar inside the same box underneath
-       (syntax helpers on the left, where it applies and Add on the right),
-       like LinkedIn's own comment box. */
-    .field { margin: 4px 0 6px; border: 1px solid rgba(0,0,0,.45); border-radius: 8px; background: #fff; transition: border-color .15s, box-shadow .15s; }
-    .field:hover { border-color: rgba(0,0,0,.7); }
-    .field:focus-within { border-color: ${BLUE}; box-shadow: 0 0 0 1px ${BLUE}; }
-    .field input[type=text] { display: block; width: 100%; height: 44px; border: 0; border-radius: 8px 8px 0 0; padding: 0 14px; font-size: 15px; background: transparent; }
-    .field input[type=text]:focus { box-shadow: none; }
-    .field .bar { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 4px 6px; border-top: 1px solid rgba(0,0,0,.08); }
-    .field .grow { flex: 1; }
-    .tool { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border-radius: 4px;
-      font-size: 13px; font-weight: 600; color: rgba(0,0,0,.6); white-space: nowrap; }
-    .tool:hover { background: rgba(0,0,0,.08); color: rgba(0,0,0,.9); }
-    .tool:focus-visible { outline: 2px solid ${BLUE}; }
-    .tool .sym { display: inline-grid; place-items: center; min-width: 12px; height: 14px; font: 600 13px/14px ui-monospace, Menlo, Consolas, monospace; color: ${BLUE}; }
-    .field select { height: 28px; border: 0; padding: 0 26px 0 8px; background-color: transparent; background-position: right 6px center; font-weight: 600; color: rgba(0,0,0,.6); border-radius: 4px; }
-    .field select:hover { background-color: rgba(0,0,0,.08); color: rgba(0,0,0,.9); }
-    .field select:focus { box-shadow: none; outline: 2px solid ${BLUE}; }
-    .field .btn { height: 28px; padding: 0 14px; border-radius: 14px; margin-left: 4px; }
+    /* Operator buttons under a rule field. */
+    .ops { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+    .ops button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 4px; border-radius: 13px;
+      font-size: 12px; font-weight: 600; color: rgba(0,0,0,.7); background: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+    .ops button:hover { box-shadow: inset 0 0 0 1px ${BLUE}; color: ${BLUE}; }
+    .ops button:focus-visible { outline: 2px solid ${BLUE}; }
+    .ops code { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #e8f0f9; color: #004182; font-weight: 700; }
     /* Plain switch rows. */
     .rows { border: 1px solid rgba(0,0,0,.08); border-radius: 8px; overflow: hidden; }
     .rows + .rows { margin-top: 10px; }
@@ -205,7 +195,7 @@
     .verdict.show { background: #e3f3eb; color: ${GREEN}; }
     .try { background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(0,0,0,.08); padding: 12px; }
     .try h3 { font-size: 14px; margin: 0 0 8px; }
-    .try .field { margin: 0 0 8px; }
+    .try .add { margin: 0 0 8px; }
     .try .out { margin-top: 8px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(0,0,0,.7); }
 
     /* People: how to get an address. */
@@ -292,11 +282,11 @@
 
   // Buttons that write the rule syntax for you.
   const OPS = [
-    ['exact', '“ ”', 'Exact', 'Exact phrase: puts quotes around the word or selection'],
-    ['prefix', '*', 'Starts with', 'Words starting with this: adds * at the end'],
-    ['and', '+', 'And', 'Both words must be there: adds +'],
-    ['or', '|', 'Or', 'Either word: adds |'],
-    ['not', '−', 'Not', 'Must not be there: adds -'],
+    ['exact', '" "', 'Exact phrase'],
+    ['prefix', '*', 'Starts with'],
+    ['and', '+', 'And'],
+    ['or', '|', 'Or'],
+    ['not', '-', 'Not'],
   ];
 
   // Applies an operator to a rule field: to the selected text, or to the word
@@ -340,13 +330,9 @@
   }
 
   function opButtons(input) {
-    return OPS.map(([id, sym, label, tip]) =>
-      h('button', { class: 'tool', type: 'button', title: tip, onmousedown: (e) => e.preventDefault(), onclick: () => applyOp(input, id) },
-        h('span', { class: 'sym', 'aria-hidden': 'true' }, sym), label));
+    return h('div', { class: 'ops', role: 'toolbar', 'aria-label': 'Rule helpers' }, OPS.map(([id, sym, label]) =>
+      h('button', { type: 'button', title: label, onmousedown: (e) => e.preventDefault(), onclick: () => applyOp(input, id) }, h('code', {}, sym), label)));
   }
-
-  // The input in a box, with a toolbar row underneath inside the same box.
-  const field = (input, ...bar) => h('div', { class: 'field' }, input, h('div', { class: 'bar', role: 'toolbar' }, bar));
 
   function download(name, data) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
@@ -438,11 +424,8 @@
       };
       input.addEventListener('input', () => check(false));
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-      return [field(input,
-        kind === 'keyword' ? opButtons(input) : null,
-        h('span', { class: 'grow' }),
-        scope,
-        h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')), note];
+      return [h('div', { class: 'add' }, input, scope, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')),
+        kind === 'keyword' ? opButtons(input) : null, note];
     }
 
     function howRulesWork() {
@@ -460,7 +443,7 @@
       ruleIn.addEventListener('input', run);
       textIn.addEventListener('input', run);
       run();
-      const d = h('details', { class: 'how', open: howOpen == null ? settings.keywords.length === 0 : howOpen },
+      const d = h('details', { class: 'how', open: !!howOpen },
         h('summary', {}, 'How keyword rules work, with examples'),
         h('div', { class: 'how-body' },
           h('p', {}, 'Anything that matches any rule is hidden. Case, accents and 𝗳𝗮𝗻𝗰𝘆 letters don’t matter. Comments are checked apart from their post.'),
@@ -475,7 +458,7 @@
               })));
           }),
           h('p', { style: 'margin:12px 0' }, 'Need something else? A ', h('code', {}, '/regular expression/'), ' works too.'),
-          h('div', { class: 'try' }, h('h3', {}, 'Try a rule'), field(ruleIn, opButtons(ruleIn)), textIn, out)));
+          h('div', { class: 'try' }, h('h3', {}, 'Try a rule'), h('div', { class: 'add' }, ruleIn), opButtons(ruleIn), textIn, out)));
       d.addEventListener('toggle', () => { howOpen = d.open; });
       return d;
     }
