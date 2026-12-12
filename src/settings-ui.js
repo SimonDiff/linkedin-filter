@@ -496,7 +496,9 @@
       const topMax = Math.max(1, ...sum.topRules.map((r) => r.n));
       return h('section', { class: 'keep stats' },
         h('div', { class: 'stats-head' },
-          h('div', {}, h('h2', {}, 'Stats'), h('p', { class: 'hint', style: 'margin:0' }, 'Counted in this browser only. Nothing is sent anywhere.')),
+          h('div', {}, h('h2', {}, 'Stats'), h('p', { class: 'hint', style: 'margin:0' }, stats.devices > 1
+            ? `Added up from ${stats.devices} computers through Chrome sync. Nothing is sent anywhere else.`
+            : 'Synced to your other computers by Chrome, like your rules. Nothing is sent anywhere else.')),
           toggle(settings.trackStats, (on) => save((s) => { s.trackStats = on; }), 'Count what gets hidden')),
         settings.trackStats ? [
           h('div', { class: 'tiles' },
@@ -534,7 +536,7 @@
           }, 'Restore backup'),
           h('button', {
             class: 'btn danger', type: 'button', onclick: async (e) => {
-              if (e.target.dataset.armed == null) { e.target.dataset.armed = ''; e.target.textContent = 'Click again to reset'; return; }
+              if (e.target.dataset.armed == null) { e.target.dataset.armed = ''; e.target.textContent = 'Click again to reset on every computer'; return; }
               await store.resetStats();
             },
           }, 'Reset stats')),

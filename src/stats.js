@@ -1,6 +1,7 @@
 // Counts what was filtered, per day, per kind and per rule. Pure functions on
-// a plain object, so it runs (and is tested) in Node too. The object lives in
-// chrome.storage.local (see store.js); nothing leaves the browser.
+// a plain object, so it runs (and is tested) in Node too. Each device keeps its
+// own object in chrome.storage.local and a compact copy in chrome.storage.sync
+// (see store.js), and the settings add up every device's copy.
 //
 // Shape: {
 //   since: '2026-12-11',
@@ -67,7 +68,68 @@
     };
   }
 
-  const api = { dayKey, empty, record, summarize };
+  // ---- Compact copy for chrome.storage.sync -------------------------------------
+  // Chrome sync allows 8 KB per key and ~100 KB in all, so a device's copy is
+  // two keys: `meta` (since, total, top rules) and `days`, a string of the last
+  // year: "261211.3.1.2,261212.5.0.0" = yymmdd.posts.comments.boxes.
+  const SYNC_DAYS = 366;
+  const SYNC_RULES = 60;
+  const ITEM_MAX = 7600; // bytes, under the 8192 per key, leaving room for the key name
+  const KINDS = ['post', 'comment', 'panel'];
+  const bytes = (v) => (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(JSON.stringify(v)).length : JSON.stringify(v).length);
+
+  function toSync(stats) {
+    const s = stats && stats.days ? stats : empty();
+    const keys = Object.keys(s.days).filter((k) => sumDay(s.days[k]) > 0).sort().slice(-SYNC_DAYS);
+    let parts = keys.map((k) => [k.slice(2).replace(/-/g, ''), ...KINDS.map((x) => s.days[k][x] || 0)].join('.'));
+    while (parts.length && bytes(parts.join(',')) > ITEM_MAX) parts = parts.slice(1);
+    const rules = {};
+    for (const [id, r] of Object.entries(s.rules || {}).sort((a, b) => b[1].n - a[1].n).slice(0, SYNC_RULES)) {
+      rules[id] = [String(r.label || id).slice(0, 60), r.n];
+    }
+    const meta = { since: s.since, total: s.total || 0, rules };
+    while (bytes(meta) > ITEM_MAX && Object.keys(meta.rules).length) {
+      const ids = Object.keys(meta.rules);
+      delete meta.rules[ids[ids.length - 1]];
+    }
+    return { meta, days: parts.join(',') };
+  }
+
+  function fromSync(meta, days) {
+    const m = meta || {};
+    const s = empty(m.since || dayKey());
+    s.total = m.total || 0;
+    for (const part of String(days || '').split(',')) {
+      const [d, ...n] = part.split('.');
+      if (!/^\d{6}$/.test(d)) continue;
+      const day = {};
+      KINDS.forEach((k, i) => { if (+n[i]) day[k] = +n[i]; });
+      s.days[`20${d.slice(0, 2)}-${d.slice(2, 4)}-${d.slice(4)}`] = day;
+    }
+    for (const [id, r] of Object.entries(m.rules || {})) s.rules[id] = { label: r[0], n: r[1] || 0 };
+    return s;
+  }
+
+  // Adds several devices' stats into one.
+  function merge(list) {
+    const all = list.filter((s) => s && s.days);
+    if (!all.length) return empty();
+    const out = empty(all.map((s) => s.since).filter(Boolean).sort()[0]);
+    for (const s of all) {
+      out.total += s.total || 0;
+      for (const [k, d] of Object.entries(s.days)) {
+        const o = (out.days[k] = out.days[k] || {});
+        for (const [kind, n] of Object.entries(d)) o[kind] = (o[kind] || 0) + n;
+      }
+      for (const [id, r] of Object.entries(s.rules || {})) {
+        const o = (out.rules[id] = out.rules[id] || { label: r.label, n: 0 });
+        o.n += r.n || 0;
+      }
+    }
+    return out;
+  }
+
+  const api = { dayKey, empty, record, summarize, toSync, fromSync, merge };
   root.LF = Object.assign(root.LF || {}, { stats: api });
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -83,7 +83,8 @@ keep the old copy, which stops quietly and asks you to reload the page if you op
 
 - Settings and rules live in Chrome's synced extension storage, so they follow you to other computers
   where you're signed in to Chrome. No account, no server.
-- Stats live in Chrome's local extension storage, on this computer only.
+- Stats sync too: each computer keeps its own daily totals (the last year, per kind and per rule) in Chrome's synced
+  storage, and the settings add them up. **Reset stats** clears them on every computer.
 - **Save backup file** in the settings downloads everything as a JSON file; **Restore backup** loads one back.
 
 Details in the [privacy policy](PRIVACY.md).

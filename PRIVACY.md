@@ -22,11 +22,13 @@ DiffFilter uses Chrome's extension storage, which only DiffFilter can read:
   computers the way it syncs bookmarks. DiffFilter has no account or server of its own.
 - **Stats**, if you leave "Count what gets hidden" on: how many items were hidden per day, per kind (post,
   comment, box) and per rule, plus a short list of fingerprints (LinkedIn's post ids, or a hash of the text)
-  of recently hidden items, so the same post isn't counted twice. These stay in `chrome.storage.local`, on
-  this computer only. No post text is stored.
+  of recently hidden items, so the same post isn't counted twice. Each computer counts in
+  `chrome.storage.local` and keeps a compact copy of its daily totals (the last year) and top rules in
+  `chrome.storage.sync`, so Chrome can add them up across your computers like your settings. The fingerprints
+  stay on each computer. No post text is stored.
 
 "Save backup file" writes your settings and stats to a JSON file in your Downloads folder, only when you click it.
-"Reset stats" and uninstalling the extension delete the stats.
+"Reset stats" deletes the stats on every computer. Uninstalling deletes this computer's local copy.
 
 ## Permissions
 

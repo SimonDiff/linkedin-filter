@@ -182,6 +182,39 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.waitForTimeout(400);
   console.log('ok company button');
 
+  // Stats sync: this computer's counts go to its own sync keys, other computers'
+  // keys are added up in the settings, and Reset clears them all.
+  const dev = await worker.evaluate(() => chrome.storage.local.get('deviceId').then((r) => r.deviceId));
+  assert.ok(dev, 'the background made a device id');
+  await worker.evaluate(() => LF.store.pushSync());
+  const mine = await worker.evaluate((d) => chrome.storage.sync.get([`lfs.${d}`, `lfs.${d}.d`]), dev);
+  const local = await worker.evaluate(() => chrome.storage.local.get('stats').then((r) => r.stats));
+  assert.equal(mine[`lfs.${dev}`].total, local.total);
+  const today = Object.values(local.days)[0];
+  assert.match(mine[`lfs.${dev}.d`], new RegExp(`^\\d{6}\\.${today.post || 0}\\.${today.comment || 0}\\.${today.panel || 0}$`));
+  await worker.evaluate(() => chrome.storage.sync.set({ 'lfs.othercomputer': { since: '2026-01-01', total: 10, rules: {} }, 'lfs.othercomputer.d': '260101.10.0.0' }));
+  const opts = await ctx.newPage();
+  await opts.goto(`chrome-extension://${new URL(worker.url()).host}/src/options.html`);
+  await opts.waitForTimeout(800);
+  const statsText = await opts.evaluate(() => document.getElementById('app').shadowRoot.querySelector('section.stats').textContent);
+  assert.match(statsText, /Added up from 2 computers/);
+  assert.match(statsText, new RegExp(`${local.total + 10}since`));
+  await worker.evaluate(() => LF.store.resetStats());
+  await opts.waitForTimeout(800);
+  const after = await worker.evaluate(() => chrome.storage.sync.get(null));
+  assert.equal(after['lfs.othercomputer'], undefined);
+  assert.equal(after[`lfs.${dev}`].total, 0);
+  assert.match(await opts.evaluate(() => document.getElementById('app').shadowRoot.querySelector('section.stats').textContent), /0since/);
+  await opts.close();
+  // A reset made on another computer clears this one's counts too.
+  const cleared = await worker.evaluate(async () => {
+    await chrome.storage.local.set({ stats: { since: '2026-12-01', total: 4, days: { '2026-12-01': { post: 4 } }, rules: {} } });
+    await chrome.storage.sync.set({ lfsReset: Date.now() + 1000 });
+    return (await LF.store.loadStats()).total;
+  });
+  assert.equal(cleared, 0);
+  console.log('ok stats sync');
+
   // Reloading the extension while LinkedIn stays open: the old copy in the
   // page must go quiet, not throw "Extension context invalidated".
   await page.goto('https://www.linkedin.com/feed/');
