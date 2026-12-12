@@ -11,6 +11,7 @@ Nothing. DiffFilter does not collect, transmit, sell or share any personal or us
 
 - Posts and comments are checked against your rules inside your browser tab, as the page shows them.
   Their content is never saved and never leaves your device.
+- Languages are detected by Chrome's built-in detector (`chrome.i18n.detectLanguage`), on your computer.
 - DiffFilter makes no network requests. It has no servers, no analytics, no tracking, no cookies and no ads.
 
 ## What DiffFilter stores, and where
@@ -26,6 +27,8 @@ DiffFilter uses Chrome's extension storage, which only DiffFilter can read:
   `chrome.storage.local` and keeps a compact copy of its daily totals (the last year) and top rules in
   `chrome.storage.sync`, so Chrome can add them up across your computers like your settings. The fingerprints
   stay on each computer. No post text is stored.
+- **Sync off:** if you turn off "Sync with your other computers", that computer keeps its settings, rules and
+  stats in `chrome.storage.local` only, and removes its stats from the synced total.
 
 "Save backup file" writes your settings and stats to a JSON file in your Downloads folder, only when you click it.
 "Reset stats" deletes the stats on every computer. Uninstalling deletes this computer's local copy.

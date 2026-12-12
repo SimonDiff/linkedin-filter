@@ -126,6 +126,29 @@
 
   // Compiles the stored rule lists once per settings change.
   // A rule is { id, value, scope: 'all' | 'posts' | 'comments', enabled }.
+  // ---- Emojis, languages, badges ---------------------------------------------
+  // Emojis as people see them: a flag, a family or 👍🏽 counts once. Symbols
+  // drawn as text (©, ™, ✔ without the emoji style) don't count.
+  const EMOJI = /\p{Emoji_Presentation}|\uFE0F|\p{Regional_Indicator}/u;
+  function countEmoji(text) {
+    const t = String(text || '');
+    if (!EMOJI.test(t)) return 0;
+    let n = 0;
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)) if (EMOJI.test(segment)) n += 1;
+    } else {
+      n = (t.match(new RegExp(EMOJI.source, 'gu')) || []).length;
+    }
+    return n;
+  }
+
+  // Language codes as Chrome's detector gives them ("en", "zh-Hant", "pt-BR") → "en", "zh", "pt".
+  const baseLang = (code) => String(code || '').toLowerCase().split(/[-_]/)[0];
+  function languageName(code, locale) {
+    try { return new Intl.DisplayNames([locale || 'en'], { type: 'language' }).of(code); } catch (e) { return code; }
+  }
+  const BADGES = { premium: 'Premium', creator: 'Creator', influencer: 'Influencer' };
+
   function compile(settings) {
     const out = [];
     for (const r of settings.keywords || []) {
@@ -138,6 +161,31 @@
       const m = parseProfile(r.value);
       if (m.ok) out.push({ ...r, type: 'profile', match: (item) => m.test(item.profiles || []) });
     }
+    const b = settings.badges || {};
+    for (const id of Object.keys(BADGES)) {
+      if (b[id]) out.push({ id: `badge:${id}`, type: 'badge', badge: id, scope: 'all', match: (item) => (item.badges || []).includes(id) });
+    }
+    // Show only some languages, or hide some. An item whose language isn't
+    // known (too short, or still being detected) is left alone.
+    const L = settings.language || {};
+    const langs = (L.langs || []).map(baseLang);
+    if ((L.mode === 'only' || L.mode === 'hide') && langs.length) {
+      out.push({
+        id: 'lang', type: 'language', scope: L.scope || 'all',
+        match: (item) => {
+          const lang = baseLang(item.lang);
+          if (lang) return L.mode === 'only' ? !langs.includes(lang) : langs.includes(lang);
+          // No reliable guess, but LinkedIn offers "See translation": at least
+          // it's not in the page's language.
+          return !!(item.foreign && L.mode === 'only' && langs.length === 1 && langs[0] === baseLang(item.uiLang));
+        },
+      });
+    }
+    const E = settings.emoji || {};
+    if (E.mode === 'any' || E.mode === 'more') {
+      const max = E.mode === 'any' ? 0 : Math.max(0, parseInt(E.max, 10) || 0);
+      out.push({ id: 'emoji', type: 'emoji', scope: E.scope || 'all', max, match: (item) => countEmoji(item.body != null ? item.body : item.text) > max });
+    }
     return out;
   }
 
@@ -146,7 +194,7 @@
   // specific reason to show in the collapsed line.
   function evaluate(item, compiled) {
     const scoped = compiled.filter((r) => !r.scope || r.scope === 'all' || r.scope === `${item.kind}s`);
-    for (const type of ['profile', 'keyword']) {
+    for (const type of ['profile', 'keyword', 'badge', 'language', 'emoji']) {
       for (const r of scoped) if (r.type === type && r.match(item)) return r;
     }
     return null;
@@ -154,7 +202,10 @@
 
   // How a rule reads in the collapsed line: keyword “ai + hiring”, or
   // the profile's slug / the name.
-  function describe(rule) {
+  function describe(rule, item) {
+    if (rule.type === 'badge') return `${BADGES[rule.badge]} badge`;
+    if (rule.type === 'emoji') return rule.max ? `more than ${rule.max} emojis` : 'emojis';
+    if (rule.type === 'language') return item && item.lang ? `language ${languageName(baseLang(item.lang))}` : 'language';
     if (rule.type === 'profile') {
       const key = parseProfile(rule.value).key;
       return `${key && key.startsWith('in/') ? 'profile' : 'page'} ${key ? key.split('/')[1] : rule.value.trim()}`;
@@ -187,7 +238,7 @@
     return (h >>> 0).toString(36);
   }
 
-  const api = { normalize, termRegex, parseKeyword, parseProfile, profileKey, compile, evaluate, describe, highlightParts, hash };
+  const api = { normalize, termRegex, parseKeyword, parseProfile, profileKey, compile, evaluate, describe, highlightParts, hash, countEmoji, baseLang, languageName, BADGES };
   root.LF = Object.assign(root.LF || {}, { rules: api });
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

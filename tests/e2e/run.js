@@ -182,6 +182,55 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.waitForTimeout(400);
   console.log('ok company button');
 
+  // Languages, emojis, badges.
+  await page.goto('https://www.linkedin.com/feed/');
+  await page.waitForSelector('[data-lf-state]', { state: 'attached' });
+  const setOpts = (patch) => worker.evaluate(async (patch) => {
+    const { settings } = await chrome.storage.sync.get('settings');
+    await chrome.storage.sync.set({ settings: { ...settings, mode: 'collapse', ...patch } });
+  }, patch);
+  await check('#p-de', null);
+  await check('#p-emoji', null);
+  await check('#p-premium', null);
+  await setOpts({ language: { mode: 'only', langs: ['en'] }, emoji: { mode: 'more', max: 3 }, badges: { premium: true, icons: true } });
+  await page.waitForTimeout(800);
+  await check('#p-de', 'collapsed', /^Post hidden · in German$/);
+  await check('#p-emoji', 'collapsed', /^Post hidden · has 5 emojis$/); // the 🚀 in the name doesn't count
+  await check('#p-premium', 'collapsed', /^Post hidden · by a Premium member$/);
+  await check('#p-ok p', null); // English stays
+  await check('#p-crypto', 'collapsed', /mentions “crypto”/); // keywords still come first
+  assert.equal(await page.$eval('#badge-premium', (b) => getComputedStyle(b).display), 'none');
+  await setOpts({ language: { mode: 'hide', langs: ['de'] }, emoji: { mode: 'any', max: 3 }, badges: { premium: false, icons: true } });
+  await page.waitForTimeout(800);
+  await check('#p-de', 'collapsed', /in German/);
+  await check('#p-premium', null);
+  assert.equal(await page.$eval('#badge-premium', (b) => getComputedStyle(b).display), 'none', 'badge hidden, post shown');
+  await setOpts({ language: { mode: 'off', langs: [] }, emoji: { mode: 'off', max: 3 }, badges: {} });
+  await page.waitForTimeout(800);
+  await check('#p-de', null);
+  await check('#p-emoji', null);
+  assert.notEqual(await page.$eval('#badge-premium', (b) => getComputedStyle(b).display), 'none');
+  console.log('ok languages, emojis, badges');
+
+  // Sync off: settings move to this computer and the page follows them there.
+  await worker.evaluate(() => LF.store.setSync(false));
+  assert.equal((await worker.evaluate(() => chrome.storage.local.get('syncOff'))).syncOff, true);
+  await worker.evaluate(async () => { const s = await LF.store.load(); s.emoji = { mode: 'any', max: 3 }; s.keywords.push({ id: 'loc', value: 'geduld', scope: 'all', enabled: true }); await LF.store.save(s); });
+  await page.waitForTimeout(800);
+  await check('#p-emoji', 'collapsed', /has 5 emojis/);
+  await check('#p-de', 'collapsed', /mentions “geduld”/);
+  const syncedKw = await worker.evaluate(() => chrome.storage.sync.get('keywords').then((r) => r.keywords.map((k) => k.value)));
+  assert.ok(!syncedKw.includes('geduld'), 'not synced while off');
+  // On again: this computer's rules join the synced ones.
+  await worker.evaluate(() => LF.store.setSync(true));
+  const back = await worker.evaluate(() => chrome.storage.sync.get(['keywords', 'settings']));
+  assert.ok(back.keywords.some((k) => k.value === 'geduld'));
+  assert.equal(back.settings.emoji.mode, 'any');
+  await worker.evaluate(async () => { const s = await LF.store.load(); s.emoji = { mode: 'off', max: 3 }; s.keywords = s.keywords.filter((k) => k.id !== 'loc'); await LF.store.save(s); });
+  await page.waitForTimeout(800);
+  await check('#p-de', null);
+  console.log('ok sync switch');
+
   // Stats sync: this computer's counts go to its own sync keys, other computers'
   // keys are added up in the settings, and Reset clears them all.
   const dev = await worker.evaluate(() => chrome.storage.local.get('deviceId').then((r) => r.deviceId));

@@ -95,3 +95,50 @@ test('highlightParts bolds the required words only', () => {
   assert.deepEqual(parts.filter((p) => p.hit).map((p) => p.text), ['Hiring', 'AI']);
   assert.deepEqual(R.highlightParts('crypto*', 'Cryptocurrency!').filter((p) => p.hit).map((p) => p.text), ['Crypto']);
 });
+
+test('countEmoji counts emojis as people see them', () => {
+  assert.equal(R.countEmoji('Hello world'), 0);
+  assert.equal(R.countEmoji('LinkedIn™ © 2026 ✔ done'), 0);
+  assert.equal(R.countEmoji('Big news 🚀🚀 thanks 👍🏽'), 3);
+  assert.equal(R.countEmoji('Ciao 🇮🇹 👨‍👩‍👧 ❤️'), 3);
+});
+
+test('emoji rule: any, or more than a number', () => {
+  const any = R.compile({ emoji: { mode: 'any' } });
+  assert.ok(R.evaluate({ kind: 'post', text: 'hi 🙂' }, any));
+  assert.equal(R.evaluate({ kind: 'post', text: 'hi' }, any), null);
+  const more = R.compile({ emoji: { mode: 'more', max: '2' } });
+  assert.equal(R.evaluate({ kind: 'post', text: '🙂🙂' }, more), null);
+  const r = R.evaluate({ kind: 'post', text: '🙂🙂🙂' }, more);
+  assert.equal(r.id, 'emoji');
+  assert.equal(R.describe(r), 'more than 2 emojis');
+  assert.equal(R.compile({ emoji: { mode: 'off' } }).length, 0);
+});
+
+test('language rule: show only, or hide', () => {
+  const only = R.compile({ language: { mode: 'only', langs: ['en', 'it'] } });
+  assert.equal(R.evaluate({ kind: 'post', text: 'x', lang: 'en' }, only), null);
+  assert.equal(R.evaluate({ kind: 'post', text: 'x', lang: 'it' }, only), null);
+  const r = R.evaluate({ kind: 'post', text: 'x', lang: 'de' }, only);
+  assert.equal(r.id, 'lang');
+  assert.equal(R.describe(r, { lang: 'de' }), 'language German');
+  assert.equal(R.evaluate({ kind: 'post', text: 'x' }, only), null, 'unknown language stays');
+  const hide = R.compile({ language: { mode: 'hide', langs: ['pt'] } });
+  assert.ok(R.evaluate({ kind: 'post', text: 'x', lang: 'pt-BR' }, hide));
+  assert.equal(R.evaluate({ kind: 'post', text: 'x', lang: 'en' }, hide), null);
+  assert.equal(R.compile({ language: { mode: 'only', langs: [] } }).length, 0);
+});
+
+test('language rule falls back on "See translation"', () => {
+  const only = R.compile({ language: { mode: 'only', langs: ['en'] } });
+  assert.ok(R.evaluate({ kind: 'post', text: 'x', foreign: true, uiLang: 'en' }, only));
+  const two = R.compile({ language: { mode: 'only', langs: ['en', 'it'] } });
+  assert.equal(R.evaluate({ kind: 'post', text: 'x', foreign: true, uiLang: 'en' }, two), null);
+});
+
+test('badge rules, each on its own', () => {
+  const c = R.compile({ badges: { premium: true, influencer: false } });
+  const r = R.evaluate({ kind: 'post', text: 'x', badges: ['premium'] }, c);
+  assert.equal(R.describe(r), 'Premium badge');
+  assert.equal(R.evaluate({ kind: 'post', text: 'x', badges: ['influencer'] }, c), null);
+});

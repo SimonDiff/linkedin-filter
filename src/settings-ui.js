@@ -176,6 +176,17 @@
     .field .btn { height: 28px; padding: 0 14px; border-radius: 14px; margin-left: 4px; }
     /* Plain switch rows. */
     .rows { border: 1px solid rgba(0,0,0,.08); border-radius: 8px; overflow: hidden; }
+    .rows + .rows { margin-top: 10px; }
+    .langs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .lang { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 16px; font-weight: 600; font-size: 14px; color: rgba(0,0,0,.7); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+    .lang:hover { box-shadow: inset 0 0 0 1px rgba(0,0,0,.6); color: rgba(0,0,0,.9); }
+    .lang:focus-visible { outline: 2px solid ${BLUE}; }
+    .lang[aria-pressed="true"] { background: #e8f3ff; color: #004182; box-shadow: inset 0 0 0 2px ${BLUE}; }
+    .langs.hide .lang[aria-pressed="true"] { background: #fdecef; color: #8f1b33; box-shadow: inset 0 0 0 2px #b24020; text-decoration: line-through; }
+    .sub-hint { margin: 12px 0 0; color: rgba(0,0,0,.6); font-size: 14px; }
+    .count { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: rgba(0,0,0,.75); }
+    .count input { width: 56px; height: 32px; box-sizing: border-box; padding: 0 8px; border: 1px solid rgba(0,0,0,.6); border-radius: 4px; font: inherit; text-align: center; }
+    .count input:focus { outline: none; border-color: ${BLUE}; box-shadow: 0 0 0 1px ${BLUE}; }
     .rowopt { display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; }
     .rowopt + .rowopt { border-top: 1px solid rgba(0,0,0,.06); }
     .rowopt:hover { background: rgba(0,0,0,.025); }
@@ -241,6 +252,14 @@
 
   const SCOPES = [['all', 'Posts and comments'], ['posts', 'Posts only'], ['comments', 'Comments only']];
   const scopeLabel = (s) => (SCOPES.find(([k]) => k === s) || SCOPES[0])[1];
+
+  // Languages Chrome's detector knows well, most used on LinkedIn first.
+  const LANGUAGES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'nl', 'pl', 'tr', 'ru', 'uk', 'ar', 'hi', 'zh', 'ja', 'ko', 'id', 'sv', 'da', 'no', 'fi', 'cs', 'ro', 'el', 'hu', 'he', 'vi', 'th'];
+  const BADGE_OPTIONS = [
+    ['premium', 'Premium members', 'The gold Premium badge.'],
+    ['creator', 'Creators', 'People with the Creator badge.'],
+    ['influencer', 'Influencers', 'LinkedIn Influencers and Top Voices.'],
+  ];
 
   const PANEL_OPTIONS = [
     ['games', 'Puzzle games', 'The games box in the right column.'],
@@ -352,6 +371,8 @@
     let settings = null;
     let stats = null;
     let message = null;
+    let syncOn = true;
+    let syncNote = null;
     let howOpen = null; // keeps the "how rules work" box open or shut across redraws
     const panel = h('div', { class: `panel${opts.onClose ? ' dialog' : ''}` });
     mount.append(h('style', {}, CSS), panel);
@@ -489,6 +510,79 @@
             h('span', { class: 'track' }))));
     }
 
+    function seg(label, options, value, onpick) {
+      return h('div', { class: 'seg', role: 'group', 'aria-label': label },
+        options.map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(value === k), onclick: () => onpick(k) }, l)));
+    }
+
+    function languageSection() {
+      const L = settings.language;
+      const uiLang = R.baseLang(navigator.language);
+      const list = [...new Set([uiLang, ...L.langs, ...LANGUAGES])].filter((c) => LANGUAGES.includes(c) || L.langs.includes(c));
+      return h('section', {},
+        h('h2', {}, 'Languages'),
+        h('p', { class: 'hint' }, 'Chrome tells which language a post is in, right on your computer. Very short posts are left alone.'),
+        seg('Languages', [['off', 'Off'], ['only', 'Show only…'], ['hide', 'Hide…']], L.mode, (k) => save((s) => {
+          s.language.mode = k;
+          if (k === 'only' && !s.language.langs.length) s.language.langs = [uiLang];
+        })),
+        L.mode === 'off' ? null : [
+          h('p', { class: 'sub-hint' }, L.mode === 'only'
+            ? 'Show posts and comments in these languages, hide the rest:'
+            : 'Hide posts and comments in these languages:'),
+          h('div', { class: `langs${L.mode === 'hide' ? ' hide' : ''}`, role: 'group', 'aria-label': 'Languages' },
+            list.map((c) => h('button', {
+              class: 'lang', type: 'button', 'aria-pressed': String(L.langs.includes(c)),
+              onclick: () => save((s) => {
+                const on = s.language.langs.includes(c);
+                s.language.langs = on ? s.language.langs.filter((x) => x !== c) : [...s.language.langs, c];
+              }),
+            }, R.languageName(c, 'en')))),
+          !L.langs.length ? h('p', { class: 'sub-hint' }, 'Pick at least one language.') : null,
+        ]);
+    }
+
+    function badgeSection() {
+      const b = settings.badges;
+      return h('section', {},
+        h('h2', {}, 'Badges'),
+        h('p', { class: 'hint' }, 'Hide posts and comments by people with these badges.'),
+        h('div', { class: 'rows' }, BADGE_OPTIONS.map(([id, title, sub]) =>
+          switchRow(title, sub, !!b[id], (on) => save((s) => { s.badges[id] = on; })))),
+        h('div', { class: 'rows' },
+          switchRow('Hide the badges themselves', 'Keep the posts, just take the badges off the names.', !!b.icons, (on) => save((s) => { s.badges.icons = on; }))));
+    }
+
+    function emojiSection() {
+      const E = settings.emoji;
+      return h('section', {},
+        h('h2', {}, 'Emojis'),
+        h('p', { class: 'hint' }, 'For feeds that look like a slot machine 🎰🚀🔥.'),
+        seg('Emojis', [['off', 'Off'], ['any', 'Any emoji'], ['more', 'Too many']], E.mode, (k) => save((s) => { s.emoji.mode = k; })),
+        E.mode === 'any' ? h('p', { class: 'sub-hint' }, 'Hide posts and comments with even one emoji in the text.') : null,
+        E.mode === 'more' ? h('label', { class: 'count' }, 'Hide posts and comments with more than',
+          h('input', {
+            type: 'number', min: '0', max: '99', value: String(E.max), 'aria-label': 'Most emojis allowed',
+            onchange: (e) => save((s) => { s.emoji.max = Math.max(0, Math.min(99, parseInt(e.target.value, 10) || 0)); }),
+          }), 'emojis') : null);
+    }
+
+    function syncSection() {
+      return h('section', {},
+        h('h2', {}, 'Sync'),
+        h('div', { class: 'rows' },
+          switchRow('Sync with your other computers', syncOn
+            ? 'Settings, rules and stats follow you through Chrome sync, like bookmarks.'
+            : 'Off: settings, rules and stats stay on this computer only.', syncOn, async (on) => {
+            await store.setSync(on);
+            syncOn = on;
+            [settings, stats] = await Promise.all([store.load(), store.loadStats()]);
+            syncNote = on ? 'Sync is on. This computer’s rules were added to the synced ones.' : 'Sync is off for this computer. Your other computers keep syncing.';
+            draw();
+          })),
+        syncNote ? h('div', { class: 'msg sync-note', style: 'margin-top:8px' }, syncNote) : null);
+    }
+
     function statsSection() {
       const sum = S.summarize(stats);
       const max = Math.max(1, ...sum.series.map((d) => d.n));
@@ -496,7 +590,9 @@
       const topMax = Math.max(1, ...sum.topRules.map((r) => r.n));
       return h('section', { class: 'keep stats' },
         h('div', { class: 'stats-head' },
-          h('div', {}, h('h2', {}, 'Stats'), h('p', { class: 'hint', style: 'margin:0' }, stats.devices > 1
+          h('div', {}, h('h2', {}, 'Stats'), h('p', { class: 'hint', style: 'margin:0' }, stats.local
+            ? 'Kept on this computer only. Nothing is sent anywhere.'
+            : stats.devices > 1
             ? `Added up from ${stats.devices} computers through Chrome sync. Nothing is sent anywhere else.`
             : 'Synced to your other computers by Chrome, like your rules. Nothing is sent anywhere else.')),
           toggle(settings.trackStats, (on) => save((s) => { s.trackStats = on; }), 'Count what gets hidden')),
@@ -536,7 +632,7 @@
           }, 'Restore backup'),
           h('button', {
             class: 'btn danger', type: 'button', onclick: async (e) => {
-              if (e.target.dataset.armed == null) { e.target.dataset.armed = ''; e.target.textContent = 'Click again to reset on every computer'; return; }
+              if (e.target.dataset.armed == null) { e.target.dataset.armed = ''; e.target.textContent = stats.local ? 'Click again to reset' : 'Click again to reset on every computer'; return; }
               await store.resetStats();
             },
           }, 'Reset stats')),
@@ -586,6 +682,10 @@
             adder('profiles', 'profile', 'linkedin.com/in/jane-doe, or jane-doe'),
             ruleList('profiles', 'profile')),
 
+          languageSection(),
+          badgeSection(),
+          emojiSection(),
+
           h('section', {},
             h('h2', {}, 'Ads and boxes'),
             h('p', { class: 'hint' }, 'Switch on what you’d rather not see.'),
@@ -599,6 +699,7 @@
               optionCard('Profile pictures', 'Everyone’s, yours included.', P.avatars, !!settings.avatars.people, (on) => save((s) => { s.avatars.people = on; })),
               optionCard('Company and school logos', 'Page logos.', P.logos, !!settings.avatars.logos, (on) => save((s) => { s.avatars.logos = on; })))),
 
+          syncSection(),
           statsSection()),
         h('footer', {}, `${CONFIG.fullName} v${store.version()} · free and open source · `,
           h('a', { href: CONFIG.repoUrl, target: '_blank', rel: 'noopener' }, 'GitHub'), ' · ',
@@ -608,7 +709,7 @@
       if (body) body.scrollTop = scroll;
     }
 
-    Promise.all([store.load(), store.loadStats()]).then(([s, st]) => { settings = s; stats = st; draw(); });
+    Promise.all([store.load(), store.loadStats(), store.syncEnabled()]).then(([s, st, on]) => { settings = s; stats = st; syncOn = on; draw(); });
     store.onChange((s) => { settings = s; draw(); });
     // Stats change while you scroll the feed: redraw only their section, so
     // nothing you're typing elsewhere in the panel gets wiped.
