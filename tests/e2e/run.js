@@ -11,6 +11,7 @@ const { chromium } = require('playwright');
 
 const EXT = path.resolve(__dirname, '../..');
 const MOCK = fs.readFileSync(path.join(__dirname, 'mock-feed.html'), 'utf8');
+const PROFILE = fs.readFileSync(path.join(__dirname, 'mock-profile.html'), 'utf8');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
@@ -22,7 +23,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     deviceScaleFactor: shots ? 2 : 1,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
   });
-  await ctx.route('https://www.linkedin.com/**', (r) => r.fulfill({ contentType: 'text/html', body: MOCK }));
+  await ctx.route('https://www.linkedin.com/**', (r) => r.fulfill({ contentType: 'text/html', body: new URL(r.request().url()).pathname.startsWith('/in/') ? PROFILE : MOCK }));
   await ctx.route('https://media.licdn.com/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
   const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
 
@@ -52,14 +53,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     console.log('ok', sel, s.state || 'visible', s.text ? `· ${s.text}` : '');
   };
 
-  await check('#p-crypto', 'collapsed', /keyword “crypto”/);
-  await check('#p-person', 'collapsed', /profile spammy-guru/);
-  await check('#p-ad', 'collapsed', /promoted post/);
+  await check('#p-crypto', 'collapsed', /^Post hidden · mentions “crypto”$/);
+  await check('#p-person', 'collapsed', /^Post hidden · by Growth Guru$/);
+  await check('#p-ad', 'collapsed', /^Post hidden · it’s an ad$/);
   await check('#p-ok p', null); // keyword only in a comment, person only @mentioned
-  await check('#c-crypto', 'collapsed', /keyword “crypto”/);
+  await check('#c-crypto', 'collapsed', /^Comment hidden · mentions “crypto”$/);
   await check('#c-ok', null);
-  await check('#r-games', 'collapsed', /puzzle games/);
-  await check('#r-ad', 'collapsed', /ad box/);
+  await check('#r-games', 'collapsed', /^Puzzle games hidden$/);
+  await check('#r-ad', 'collapsed', /^Ad hidden$/);
   await check('#r-follow', null);
   assert.equal(await page.$eval('#r-follow', (el) => !el.closest('[data-lf-state]')), true);
 
@@ -77,12 +78,16 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // The chip next to "Select feed view" shows the count.
   const chip = await page.$eval('.lf-chip', (c) => c.shadowRoot.querySelector('button').textContent.trim());
   assert.match(chip, /^6 hidden$/);
+  // On the same line as "Select feed view", at the left.
+  const [chipBox, ctlBox] = await page.evaluate(() => [document.querySelector('.lf-chip'), [...document.querySelectorAll('main button')].find((b) => /Select feed view/.test(b.textContent))].map((e) => e.getBoundingClientRect().toJSON()));
+  assert.ok(Math.abs((chipBox.top + chipBox.height / 2) - (ctlBox.top + ctlBox.height / 2)) < 3, 'chip not on the same line');
+  assert.ok(chipBox.right < ctlBox.left, 'chip not on the left');
   console.log('ok chip:', chip);
   if (shots) await page.screenshot({ path: path.join(shots, 'collapsed.png') });
 
   // Show / Hide.
   await page.$eval('#p-crypto', (el) => el.closest('[data-lf-state]').previousElementSibling.shadowRoot.querySelector('.show').click());
-  await check('#p-crypto', 'revealed', /Showing a post hidden by/);
+  await check('#p-crypto', 'revealed', /^Showing hidden post · mentions “crypto”$/);
   assert.equal(await page.isVisible('#p-crypto'), true);
 
   // The "More" menu gets our item, which opens the settings.
@@ -138,6 +143,28 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.waitForTimeout(600);
   assert.equal(await page.$$eval('[data-lf-state]', (els) => els.length), 0);
   console.log('ok paused');
+
+  // The "Hide posts" button on a profile adds and removes a people rule.
+  await worker.evaluate(async () => {
+    const { settings } = await chrome.storage.sync.get('settings');
+    await chrome.storage.sync.set({ settings: { ...settings, enabled: true } });
+  });
+  await page.goto('https://www.linkedin.com/in/new-person/');
+  await page.waitForSelector('.lf-profile-btn', { state: 'attached' });
+  const btnText = () => page.$eval('.lf-profile-btn', (b) => b.shadowRoot.querySelector('button').textContent.trim());
+  assert.equal(await btnText(), 'Hide posts');
+  assert.equal(await page.$eval('.lf-profile-btn', (b) => b.parentElement.classList.contains('actions')), true);
+  if (shots) await page.screenshot({ path: path.join(shots, 'profile.png'), clip: { x: 300, y: 0, width: 600, height: 200 } });
+  await page.$eval('.lf-profile-btn', (b) => b.shadowRoot.querySelector('button').click());
+  await page.waitForTimeout(400);
+  assert.equal(await btnText(), 'Posts hidden');
+  const prof = await worker.evaluate(() => chrome.storage.sync.get('profiles').then((r) => r.profiles.map((p) => p.value)));
+  assert.ok(prof.includes('https://www.linkedin.com/in/new-person/'));
+  if (shots) await page.screenshot({ path: path.join(shots, 'profile-on.png'), clip: { x: 300, y: 0, width: 600, height: 200 } });
+  await page.$eval('.lf-profile-btn', (b) => b.shadowRoot.querySelector('button').click());
+  await page.waitForTimeout(400);
+  assert.equal(await btnText(), 'Hide posts');
+  console.log('ok profile button');
 
   assert.deepEqual(errors, []);
   await ctx.close();

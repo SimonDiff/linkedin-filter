@@ -10,7 +10,8 @@
 //   /\bthought ?leader/ a regular expression, for anything else
 //
 // People rules: a profile or page address (linkedin.com/in/…, /company/…,
-// /showcase/…, /school/…). Only addresses: names have too many homonyms.
+// /showcase/…, /school/…), the /in/… part alone, or just the name from a
+// profile address ("jane-doe"). Never a display name: too many namesakes.
 (function (root) {
   // Lowercase, without accents, with look-alike letters folded back to plain
   // ones (𝗯𝗼𝗹𝗱 → bold: NFKC handles the "mathematical" letters), with
@@ -65,7 +66,7 @@
       try {
         const flags = [...new Set((re[2] + 'iu').split(''))].filter((f) => 'imsu'.includes(f)).join('');
         const rx = new RegExp(re[1], flags);
-        return { ok: true, test: (text) => rx.test(normalize(text)) || rx.test(String(text || '')) };
+        return { ok: true, highlight: [rx], test: (text) => rx.test(normalize(text)) || rx.test(String(text || '')) };
       } catch (e) {
         return { ok: false, error: 'Invalid regular expression', test: () => false };
       }
@@ -89,6 +90,8 @@
 
     return {
       ok: true,
+      // What to bold when showing a matching example (the words that must be there).
+      highlight: must.flatMap((c) => c.alts),
       test(text) {
         const n = normalize(text);
         const hit = (c) => c.alts.some((rx) => rx.test(n));
@@ -113,9 +116,12 @@
   function parseProfile(value) {
     const src = String(value || '').trim();
     if (!src) return { ok: false, error: 'Empty rule', test: () => false };
-    const key = profileKey(src);
+    let key = profileKey(src);
+    // A bare profile name, as in linkedin.com/in/<this>: letters, digits,
+    // dashes, no spaces.
+    if (!key && /^@?[\p{L}\p{N}][\p{L}\p{N}_.%-]*$/u.test(src)) key = profileKey(`in/${src.replace(/^@/, '')}`);
     if (key) return { ok: true, key, test: (profiles) => profiles.some((p) => p.key === key) };
-    return { ok: false, error: 'Paste a profile or page address, like linkedin.com/in/jane-doe', test: () => false };
+    return { ok: false, error: 'Use their profile address, or just the name from it, like jane-doe', test: () => false };
   }
 
   // Compiles the stored rule lists once per settings change.
@@ -150,10 +156,28 @@
   // the profile's slug / the name.
   function describe(rule) {
     if (rule.type === 'profile') {
-      const key = profileKey(rule.value);
+      const key = parseProfile(rule.value).key;
       return `${key && key.startsWith('in/') ? 'profile' : 'page'} ${key ? key.split('/')[1] : rule.value.trim()}`;
     }
     return `keyword “${String(rule.value).trim()}”`;
+  }
+
+  // Splits `text` into [{ text, hit }] pieces, hit = true where one of the
+  // rule's required words matches, for showing examples with those words bold.
+  function highlightParts(value, text) {
+    const p = parseKeyword(value);
+    if (!p.ok || !p.highlight) return [{ text, hit: false }];
+    const marks = new Array(text.length).fill(false);
+    for (const rx of p.highlight) {
+      const g = new RegExp(rx.source, `g${rx.flags.replace('g', '').includes('i') ? '' : 'i'}${rx.flags.replace('g', '')}`);
+      for (const m of text.matchAll(g)) for (let i = m.index; i < m.index + m[0].length; i++) marks[i] = true;
+    }
+    const out = [];
+    for (let i = 0; i < text.length; i++) {
+      if (out.length && out[out.length - 1].hit === marks[i]) out[out.length - 1].text += text[i];
+      else out.push({ text: text[i], hit: marks[i] });
+    }
+    return out;
   }
 
   // Short stable hash (FNV-1a), for recognising an item seen before.
@@ -163,7 +187,7 @@
     return (h >>> 0).toString(36);
   }
 
-  const api = { normalize, termRegex, parseKeyword, parseProfile, profileKey, compile, evaluate, describe, hash };
+  const api = { normalize, termRegex, parseKeyword, parseProfile, profileKey, compile, evaluate, describe, highlightParts, hash };
   root.LF = Object.assign(root.LF || {}, { rules: api });
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

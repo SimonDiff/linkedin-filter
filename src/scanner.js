@@ -100,17 +100,29 @@
 
   function judgePost(el) {
     const p = settings.panels;
-    if (p.promoted && hasLabel(el, CONFIG.promotedLabel, POST_EXCLUDE)) return { ruleId: 'panel:promoted', label: 'promoted post' };
-    if (p.suggested && hasLabel(el, CONFIG.suggestedLabel, POST_EXCLUDE)) return { ruleId: 'panel:suggested', label: 'suggested post' };
+    if (p.promoted && hasLabel(el, CONFIG.promotedLabel, POST_EXCLUDE)) return { ruleId: 'panel:promoted', label: 'promoted post', reason: 'it’s an ad' };
+    if (p.suggested && hasLabel(el, CONFIG.suggestedLabel, POST_EXCLUDE)) return { ruleId: 'panel:suggested', label: 'suggested post', reason: 'suggested by LinkedIn' };
     const item = { kind: 'post', text: ownText(el, POST_EXCLUDE), profiles: profilesIn(el, POST_EXCLUDE) };
     const r = R.evaluate(item, compiled);
-    return r ? { ruleId: r.id, label: R.describe(r), text: item.text } : null;
+    return r ? { ruleId: r.id, label: R.describe(r), reason: reasonFor(r, item), text: item.text } : null;
   }
 
   function judgeComment(el) {
     const item = { kind: 'comment', text: ownText(el, COMMENT_EXCLUDE), profiles: profilesIn(el, COMMENT_EXCLUDE) };
     const r = R.evaluate(item, compiled);
-    return r ? { ruleId: r.id, label: R.describe(r), text: item.text } : null;
+    return r ? { ruleId: r.id, label: R.describe(r), reason: reasonFor(r, item), text: item.text } : null;
+  }
+
+  // The short "why" in the collapsed line: mentions “crypto”, by Jane Doe.
+  function reasonFor(rule, item) {
+    if (rule.type === 'profile') {
+      const key = R.parseProfile(rule.value).key;
+      const named = (item.profiles || []).find((p) => p.key === key && p.name);
+      const name = named ? named.name.split(/[•·\n|]/)[0].replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+      return `by ${name || key.split('/')[1]}`;
+    }
+    const v = String(rule.value).trim();
+    return /^"?[^"+|*/-]+"?$/.test(v) ? `mentions “${v.replace(/"/g, '')}”` : `matches “${v}”`;
   }
 
   // ---- Right-rail panels --------------------------------------------------------
@@ -266,14 +278,21 @@
     bar.lfTarget = slot;
     if (slot.previousSibling !== bar) slot.before(bar);
     const sr = bar.shadowRoot;
-    const what = { post: 'post', comment: 'comment', panel: 'panel' }[st.kind];
+    // "Post hidden · mentions “crypto”", "Comment hidden · by Jane Doe",
+    // "Puzzle games hidden". Once shown: "Showing hidden post · …".
     const text = sr.querySelector('.text');
     text.textContent = '';
     const strong = document.createElement('b');
-    strong.textContent = st.revealed ? `Showing a ${what} hidden by ${CONFIG.name}` : `Hidden by ${CONFIG.name}`;
-    text.append(strong, ` for ${st.hit.label}`);
-    text.title = `${strong.textContent} for ${st.hit.label}`;
-    sr.querySelector('.show').textContent = st.revealed ? 'Hide' : 'Show';
+    if (st.kind === 'panel') {
+      strong.textContent = st.revealed ? `Showing ${st.hit.title.toLowerCase()}` : `${st.hit.title} hidden`;
+      text.append(strong);
+    } else {
+      const noun = st.kind === 'comment' ? 'comment' : 'post';
+      strong.textContent = st.revealed ? `Showing hidden ${noun}` : `${noun[0].toUpperCase()}${noun.slice(1)} hidden`;
+      text.append(strong, ` · ${st.hit.reason || st.hit.label}`);
+    }
+    bar.title = `Hidden by ${CONFIG.name}: ${st.hit.label}`;
+    sr.querySelector('.show').textContent = st.revealed ? 'Hide again' : 'Show';
     sr.querySelector('.bar').classList.toggle('revealed', !!st.revealed && st.kind !== 'comment');
     slot.dataset.lfState = st.revealed ? 'revealed' : 'collapsed';
   }
@@ -320,7 +339,7 @@
     for (const el of document.querySelectorAll(COMMENT)) handle(el, 'comment');
 
     const panels = settings.enabled ? findPanels() : new Map();
-    for (const [el, panel] of panels) handle(el, 'panel', { ruleId: `panel:${panel.id}`, label: panel.label });
+    for (const [el, panel] of panels) handle(el, 'panel', { ruleId: `panel:${panel.id}`, label: panel.label, title: panel.title });
     // Panels whose option was turned off, or that no longer match.
     for (const el of document.querySelectorAll('[data-lf-kind="panel"]')) {
       if (!panels.has(el)) {

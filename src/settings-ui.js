@@ -68,8 +68,36 @@
     .seg button[aria-pressed="true"] { background: #fff; color: ${BLUE}; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
     .seg button:focus-visible { outline: 2px solid ${BLUE}; }
     .mode-preview { display: flex; gap: 16px; align-items: center; margin-top: 12px; }
-    .mode-preview .pic { width: 160px; flex: none; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
-    .mode-preview .pic svg { display: block; width: 100%; height: auto; }
+    /* Animated previews: a mini feed where the middle post collapses and
+       opens again (loop), or flashes twice and goes (replays on hover). */
+    .anim { width: 160px; height: 96px; flex: none; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.08);
+      background: #f4f2ee; padding: 7px 14px; display: flex; flex-direction: column; gap: 5px; cursor: default; }
+    .m { position: relative; flex: none; height: 24px; background: #fff; border: 1px solid #e0dfdc; border-radius: 5px; overflow: hidden; }
+    .m i { position: absolute; display: block; border-radius: 2px; background: #c9c7c3; }
+    .m .av { left: 5px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #7a8cff; }
+    .m .l1 { left: 19px; top: 6px; width: 40px; height: 3px; }
+    .m .l2 { left: 19px; top: 12px; width: 70px; height: 3px; }
+    .m .l3 { left: 5px; top: 20px; width: 110px; height: 3px; }
+    .m.target { height: 28px; }
+    .m .full { position: absolute; inset: 0; }
+    .m .line { position: absolute; left: 0; right: 0; top: 0; height: 12px; opacity: 0; }
+    .m .line svg { position: absolute; left: 4px; top: 2px; }
+    .m .line .t { left: 15px; top: 4.5px; width: 50px; height: 3px; background: #8c8c8c; }
+    .m .line .s { right: 5px; left: auto; top: 3.5px; width: 16px; height: 5px; border-radius: 3px; background: ${BLUE}; }
+    .anim.collapse .target { animation: lf-fold 4.8s ease-in-out infinite; }
+    .anim.collapse .target .full { animation: lf-fade-out 4.8s ease-in-out infinite; }
+    .anim.collapse .target .line { animation: lf-fade-in 4.8s ease-in-out infinite; }
+    .anim.collapse .target .line .s { animation: lf-press 4.8s ease-in-out infinite; }
+    @keyframes lf-fold { 0%, 22% { height: 28px; border-color: #e0dfdc; } 32%, 78% { height: 12px; border-color: ${PINK}; } 88%, 100% { height: 28px; border-color: #e0dfdc; } }
+    @keyframes lf-fade-out { 0%, 22% { opacity: 1; } 28%, 82% { opacity: 0; } 88%, 100% { opacity: 1; } }
+    @keyframes lf-fade-in { 0%, 26% { opacity: 0; } 32%, 78% { opacity: 1; } 84%, 100% { opacity: 0; } }
+    @keyframes lf-press { 0%, 70% { transform: none; } 74% { transform: scale(.8); } 78%, 100% { transform: none; } }
+    .anim.remove.play .target { animation: lf-flash-go 2.2s ease-in-out forwards; }
+    @keyframes lf-flash-go {
+      0% { opacity: 1; } 12% { opacity: .2; border-color: ${PINK}; } 24% { opacity: 1; } 36% { opacity: .2; border-color: ${PINK}; } 48% { opacity: 1; height: 28px; margin-bottom: 0; }
+      70% { opacity: 0; height: 28px; margin-bottom: 0; } 90%, 100% { opacity: 0; height: 0; border-width: 0; margin-bottom: -5px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .anim * { animation: none !important; } }
     .mode-preview p { margin: 0; font-size: 13px; color: rgba(0,0,0,.7); }
 
     /* Add row. */
@@ -124,9 +152,26 @@
     .how-body { padding: 0 14px 14px; }
     .how-body > p { margin: 0 0 12px; font-size: 13px; color: rgba(0,0,0,.75); }
     .ex { background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(0,0,0,.08); padding: 10px 12px; margin-bottom: 8px; }
-    .ex-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-    .ex-head code { font-size: 13px; background: #e8f0f9; color: #004182; font-weight: 600; }
-    .ex-head span { font-size: 13px; color: rgba(0,0,0,.7); }
+    .ex-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+    .ex-head code { flex: none; font-size: 13px; background: #e8f0f9; color: #004182; font-weight: 600; }
+    .ex-head span { flex: 1; min-width: 0; font-size: 13px; color: rgba(0,0,0,.7); }
+    .sample .txt b { font-weight: 700; color: rgba(0,0,0,.9); }
+    .sample.hidden .txt b { color: rgba(0,0,0,.55); }
+    /* Operator buttons under a rule field. */
+    .ops { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+    .ops button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 4px; border-radius: 13px;
+      font-size: 12px; font-weight: 600; color: rgba(0,0,0,.7); background: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+    .ops button:hover { box-shadow: inset 0 0 0 1px ${BLUE}; color: ${BLUE}; }
+    .ops button:focus-visible { outline: 2px solid ${BLUE}; }
+    .ops code { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #e8f0f9; color: #004182; font-weight: 700; }
+    /* Plain switch rows. */
+    .rows { border: 1px solid rgba(0,0,0,.08); border-radius: 8px; overflow: hidden; }
+    .rowopt { display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; }
+    .rowopt + .rowopt { border-top: 1px solid rgba(0,0,0,.06); }
+    .rowopt:hover { background: rgba(0,0,0,.025); }
+    .rowopt div { flex: 1; min-width: 0; }
+    .rowopt b { display: block; font-weight: 600; }
+    .rowopt span.sub { display: block; font-size: 12px; color: rgba(0,0,0,.6); }
     .samples { display: grid; gap: 6px; }
     .sample { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 8px; border-radius: 6px; background: rgba(0,0,0,.03); }
     .sample .txt { flex: 1; min-width: 0; }
@@ -199,19 +244,73 @@
   // Worked examples. Each sample's verdict is computed with the real rule
   // engine when the panel is drawn, so the examples can't lie.
   const EXAMPLES = [
-    { rule: 'crypto', says: 'the word crypto, with or without a #. Not longer words that contain it.',
+    { rule: 'crypto', says: 'the whole word, with or without #',
       samples: ['Is crypto dead?', 'Top 5 #Crypto tips', 'Cryptography 101 for engineers'] },
-    { rule: '"open to work"', says: 'this exact phrase, words in this order.',
+    { rule: '"open to work"', says: 'exact phrase',
       samples: ['I’m open to work!', 'Our office is open, come to work with us'] },
-    { rule: 'crypto*', says: 'any word that starts with crypto.',
-      samples: ['Cryptocurrency explained', 'Cryptography 101 for engineers', 'I love tea'] },
-    { rule: 'ai + hiring', says: 'both words, anywhere in the text. + means “and”.',
+    { rule: 'crypto*', says: 'words starting with crypto',
+      samples: ['Cryptocurrency explained', 'Cryptography 101 for engineers'] },
+    { rule: 'ai + hiring', says: 'both words (and)',
       samples: ['We’re hiring AI engineers', 'We’re hiring designers', 'AI will replace us all'] },
-    { rule: 'ai|ml + hiring', says: 'ai or ml, and hiring. | means “or”.',
+    { rule: 'ai|ml + hiring', says: 'ai or ml, plus hiring (or)',
       samples: ['Hiring ML researchers', 'Hiring AI folks', 'ML is overrated'] },
-    { rule: 'hiring + -remote', says: 'hiring, but not if it also says remote. - means “not”.',
+    { rule: 'hiring + -remote', says: 'hiring, unless it says remote (not)',
       samples: ['Hiring in Milan, on site', 'Hiring, fully remote'] },
   ];
+
+  // Buttons that write the rule syntax for you.
+  const OPS = [
+    ['exact', '" "', 'Exact phrase'],
+    ['prefix', '*', 'Starts with'],
+    ['and', '+', 'And'],
+    ['or', '|', 'Or'],
+    ['not', '-', 'Not'],
+  ];
+
+  // Applies an operator to a rule field: to the selected text, or to the word
+  // or phrase the cursor is in.
+  function applyOp(input, op) {
+    const v = input.value;
+    let a = input.selectionStart ?? v.length;
+    let b = input.selectionEnd ?? v.length;
+    if (a === b) {
+      // The term around the cursor: between the nearest + or | on each side.
+      const left = Math.max(v.lastIndexOf('+', a - 1), v.lastIndexOf('|', a - 1)) + 1;
+      const rightCut = [v.indexOf('+', a), v.indexOf('|', a)].filter((i) => i >= 0);
+      const right = rightCut.length ? Math.min(...rightCut) : v.length;
+      a = left; b = right;
+      while (a < b && v[a] === ' ') a++;
+      while (b > a && v[b - 1] === ' ') b--;
+    }
+    const term = v.slice(a, b);
+    let out = v;
+    let caret = b;
+    if (op === 'exact') {
+      const bare = term.replace(/^-?/, '');
+      const neg = term.startsWith('-') ? '-' : '';
+      const q = bare.startsWith('"') && bare.endsWith('"') && bare.length > 1 ? bare.slice(1, -1) : `"${bare}"`;
+      out = v.slice(0, a) + neg + q + v.slice(b);
+      caret = a + neg.length + q.length;
+    } else if (op === 'prefix') {
+      const t = term.endsWith('*') ? term.slice(0, -1) : `${term}*`;
+      out = v.slice(0, a) + t + v.slice(b);
+      caret = a + t.length;
+    } else {
+      const add = { and: ' + ', or: '|', not: ' + -' }[op];
+      const end = v.replace(/\s+$/, '').length;
+      out = (v.trim() ? v.slice(0, end) : '') + (v.trim() ? add : op === 'not' ? '-' : '');
+      caret = out.length;
+    }
+    input.value = out;
+    input.focus();
+    input.setSelectionRange(caret, caret);
+    input.dispatchEvent(new Event('input'));
+  }
+
+  function opButtons(input) {
+    return h('div', { class: 'ops', role: 'toolbar', 'aria-label': 'Rule helpers' }, OPS.map(([id, sym, label]) =>
+      h('button', { type: 'button', title: label, onmousedown: (e) => e.preventDefault(), onclick: () => applyOp(input, id) }, h('code', {}, sym), label)));
+  }
 
   function download(name, data) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
@@ -301,7 +400,8 @@
       };
       input.addEventListener('input', () => check(false));
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-      return [h('div', { class: 'add' }, input, scope, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')), note];
+      return [h('div', { class: 'add' }, input, scope, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')),
+        kind === 'keyword' ? opButtons(input) : null, note];
     }
 
     function howRulesWork() {
@@ -322,22 +422,44 @@
       const d = h('details', { class: 'how', open: howOpen == null ? settings.keywords.length === 0 : howOpen },
         h('summary', {}, 'How keyword rules work, with examples'),
         h('div', { class: 'how-body' },
-          h('p', {}, 'A rule is a word, or a few words combined. Each rule works on its own: a post or comment is hidden as soon as any one of your rules matches it. ',
-            'Upper or lower case, accents and 𝗳𝗮𝗻𝗰𝘆 𝗹𝗲𝘁𝘁𝗲𝗿𝘀 make no difference. ',
-            'A post is checked as a whole (author line, text, link preview, the post it reshares) but without its comments: each comment is checked on its own.'),
+          h('p', {}, 'Anything that matches any rule is hidden. Case, accents and 𝗳𝗮𝗻𝗰𝘆 letters don’t matter. Comments are checked apart from their post.'),
           EXAMPLES.map((ex) => {
             const p = R.parseKeyword(ex.rule);
             return h('div', { class: 'ex' },
-              h('div', { class: 'ex-head' }, h('code', {}, ex.rule), h('span', {}, 'hides ', ex.says)),
+              h('div', { class: 'ex-head' }, h('code', {}, ex.rule), h('span', {}, ex.says)),
               h('div', { class: 'samples' }, ex.samples.map((t) => {
                 const hide = p.test(t);
-                return h('div', { class: `sample${hide ? ' hidden' : ''}` }, h('span', { class: 'txt' }, t), verdict(hide));
+                const parts = R.highlightParts(ex.rule, t).map((x) => (x.hit ? h('b', {}, x.text) : x.text));
+                return h('div', { class: `sample${hide ? ' hidden' : ''}` }, h('span', { class: 'txt' }, parts), verdict(hide));
               })));
           }),
           h('p', { style: 'margin:12px 0' }, 'Need something else? A ', h('code', {}, '/regular expression/'), ' works too.'),
-          h('div', { class: 'try' }, h('h3', {}, 'Try a rule'), h('div', { class: 'add' }, ruleIn), textIn, out)));
+          h('div', { class: 'try' }, h('h3', {}, 'Try a rule'), h('div', { class: 'add' }, ruleIn), opButtons(ruleIn), textIn, out)));
       d.addEventListener('toggle', () => { howOpen = d.open; });
       return d;
+    }
+
+    function modePreview(mode) {
+      const post = () => h('div', { class: 'm' }, h('i', { class: 'av' }), h('i', { class: 'l1' }), h('i', { class: 'l2' }));
+      const target = h('div', { class: 'm target' },
+        h('div', { class: 'full' }, h('i', { class: 'av' }), h('i', { class: 'l1' }), h('i', { class: 'l2' }), h('i', { class: 'l3' })),
+        h('div', { class: 'line' },
+          h('span', { html: '<svg viewBox="0 0 24 24" width="8" height="8" fill="none" stroke="#8c8c8c" stroke-width="2.4" stroke-linejoin="round"><path d="M3.5 5h17l-6.5 7.5V19l-4 1.5v-8z"/></svg>' }),
+          h('i', { class: 't' }), h('i', { class: 's' })));
+      const el = h('div', { class: `anim ${mode === 'remove' ? 'remove play' : 'collapse'}`, 'aria-hidden': 'true' }, post(), target, post());
+      if (mode === 'remove') {
+        // Plays once; hover to see it again.
+        el.addEventListener('mouseenter', () => { el.classList.remove('play'); void el.offsetWidth; el.classList.add('play'); });
+      }
+      return el;
+    }
+
+    function switchRow(title, sub, checked, onchange) {
+      return h('label', { class: 'rowopt' },
+        h('div', {}, h('b', {}, title), sub ? h('span', { class: 'sub' }, sub) : null),
+        h('span', { class: 'switch small' },
+          h('input', { type: 'checkbox', role: 'switch', checked, 'aria-label': title, onchange: (e) => onchange(e.target.checked) }),
+          h('span', { class: 'track' })));
     }
 
     function optionCard(title, sub, pic, checked, onchange) {
@@ -425,9 +547,9 @@
                 type: 'button', 'aria-pressed': String(settings.mode === k), onclick: () => save((s) => { s.mode = k; }),
               }, l))),
             h('div', { class: 'mode-preview' },
-              h('div', { class: 'pic', html: settings.mode === 'remove' ? P.modeRemove : P.modeCollapse }),
+              modePreview(settings.mode),
               h('p', {}, settings.mode === 'remove'
-                ? 'Hidden items are simply gone. The feed closes up around them, with no trace.'
+                ? 'Hidden items are simply gone. The feed closes up around them. (Hover the picture to see it again.)'
                 : ['Each hidden item shrinks to one line that says which rule hid it, with a ', h('b', {}, 'Show'), ' button to see it anyway.']))),
 
           h('section', {},
@@ -439,19 +561,17 @@
 
           h('section', {},
             h('h2', {}, 'People and pages'),
-            h('p', { class: 'hint' }, 'Hide everything someone posts or comments, without blocking or unfollowing them. They won’t know. Addresses only, so a namesake is never hidden by mistake.'),
-            h('div', { class: 'steps' },
-              h('div', { class: 'step' }, h('b', {}, '1'), h('span', {}, 'Open their profile or page on LinkedIn.')),
-              h('div', { class: 'step' }, h('b', {}, '2'), h('span', {}, 'Copy the address from the address bar.')),
-              h('div', { class: 'step' }, h('b', {}, '3'), h('span', {}, 'Paste it here, like ', h('code', {}, 'linkedin.com/in/jane-doe')))),
-            adder('profiles', 'profile', 'Profile or page address'),
+            h('p', { class: 'hint' }, 'Hide everything someone posts or comments, without blocking or unfollowing them. They won’t know. ',
+              'Paste their profile or page address, ', h('code', {}, '/in/jane-doe'), ', or just ', h('code', {}, 'jane-doe'), '. ',
+              'Or use the ', h('b', {}, 'Hide posts'), ' button on their profile.'),
+            adder('profiles', 'profile', 'linkedin.com/in/jane-doe, or jane-doe'),
             ruleList('profiles', 'profile')),
 
           h('section', {},
             h('h2', {}, 'Ads and boxes'),
             h('p', { class: 'hint' }, 'Switch on what you’d rather not see.'),
-            h('div', { class: 'cards' }, PANEL_OPTIONS.map(([id, title, sub]) =>
-              optionCard(title, sub, P[id], !!settings.panels[id], (on) => save((s) => { s.panels[id] = on; }))))),
+            h('div', { class: 'rows' }, PANEL_OPTIONS.map(([id, title, sub]) =>
+              switchRow(title, sub, !!settings.panels[id], (on) => save((s) => { s.panels[id] = on; }))))),
 
           h('section', {},
             h('h2', {}, 'Pictures'),
