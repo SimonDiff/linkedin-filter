@@ -16,7 +16,7 @@ DiffFilter is an independent project, not affiliated with or endorsed by LinkedI
   Case and accents don't matter, and 𝗯𝗼𝗹𝗱 or 𝘪𝘵𝘢𝘭𝘪𝘤 look-alike letters are read as plain ones.
 - **People and pages:** hide posts and comments by someone without blocking, unfollowing or disconnecting.
   They'll never know. Each rule can hide what they post, what @mentions them, or both. On their own profile and activity pages
-  nothing of theirs is hidden; a banner says their posts are hidden elsewhere. Click **Hide posts** on their profile or page, or paste their address (or just `jane-doe`) in the settings.
+  nothing of theirs is hidden; a banner says their posts are hidden elsewhere. Click **Hide posts** on their profile or page, or paste their address (or just `simon-diff`) in the settings.
 - **Languages:** show only posts in the languages you pick, or hide the ones you pick. Chrome's own
   built-in language detector does the guessing, offline.
 - **Badges:** hide posts and comments by Premium members, Creators or Influencers (each on its own), or keep the
@@ -27,7 +27,7 @@ DiffFilter is an independent project, not affiliated with or endorsed by LinkedI
 - **Ads and boxes:** LinkedIn puzzle games, ad boxes, promoted posts, and optionally suggested posts,
   "Add to your feed" and LinkedIn News.
 - **Collapse or remove:** by default a hidden item shrinks to one line, like *Post hidden · mentions “crypto”*
-  or *Comment hidden · by Jane Doe*, with a **Show** button. Or turn on **Remove completely** and it's simply gone.
+  or *Comment hidden · by Simon Diff*, with a **Show** button. Or turn on **Remove completely** and it's simply gone.
 - **Profile pictures off:** replace everyone's profile picture with a grey silhouette (and, if you want,
   company and school logos too).
 - **Stats, for fun:** how many posts, comments and boxes were hidden today, this week and since you installed it,
@@ -60,11 +60,11 @@ but not its comments, which are judged one by one. So a post isn't hidden becaus
 ### People and pages rules
 
 The quickest way: open their profile or page and click **Hide posts**, next to Follow and Message (click again to undo).
-Or, in the settings, paste their address (`linkedin.com/in/jane-doe`, `/company/acme`, `/showcase/…`, `/school/…`),
-the `/in/jane-doe` part, or just `jane-doe`. Display names aren't accepted on purpose: there are too many namesakes.
+Or, in the settings, paste their address (`linkedin.com/in/simon-diff`, `/company/acme`, `/showcase/…`, `/school/…`),
+the `/in/simon-diff` part, or just `simon-diff`. Display names aren't accepted on purpose: there are too many namesakes.
 
 A rule hides posts and comments by that person or page. It also hides posts where they're the one shown at the top
-("Jane Doe likes this", reposts of their posts). It does *not* hide posts that just @mention them.
+("Simon Diff likes this", reposts of their posts). It does *not* hide posts that just @mention them.
 
 ## Where to find the settings
 

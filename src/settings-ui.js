@@ -180,9 +180,6 @@
     .lang:hover { box-shadow: inset 0 0 0 1px rgba(0,0,0,.6); color: rgba(0,0,0,.9); }
     .lang:focus-visible { outline: 2px solid ${BLUE}; }
     .sub-hint { margin: 12px 0 0; color: rgba(0,0,0,.6); font-size: 14px; }
-    .count { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: rgba(0,0,0,.75); }
-    .count input { width: 56px; height: 32px; box-sizing: border-box; padding: 0 8px; border: 1px solid rgba(0,0,0,.6); border-radius: 4px; font: inherit; text-align: center; }
-    .count input:focus { outline: none; border-color: ${BLUE}; box-shadow: 0 0 0 1px ${BLUE}; }
     .rowopt { display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; }
     .rowopt + .rowopt { border-top: 1px solid rgba(0,0,0,.06); }
     .rowopt:hover { background: rgba(0,0,0,.025); }
@@ -193,10 +190,13 @@
     .rowopt .verdict { visibility: hidden; }
     .row-pic { flex: none; display: inline-flex; align-items: center; gap: 6px; }
     .row-pic .arrow { color: rgba(0,0,0,.4); }
+    .row-pic .stack { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+    .row-pic .stack .arrow { line-height: 1; font-size: 12px; }
     .who-sample { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: #f4f2ee; font-size: 13px; font-weight: 600; color: rgba(0,0,0,.85); white-space: nowrap; }
     .who-sample i { font-style: normal; font-weight: 400; color: rgba(0,0,0,.55); }
     .who-sample svg { display: block; }
-    .cr { display: inline-block; vertical-align: -3px; margin: 0 2px; }
+    .cr { display: inline-block; vertical-align: -5px; margin: 0 2px; }
+    .cr svg { display: block; }
     .rowopt.on .verdict { visibility: visible; }
     /* Our own checkbox and radio: a box with a tick, a ring with a dot. */
     .check, .radio { position: relative; display: inline-flex; flex: none; }
@@ -210,9 +210,16 @@
     .rowopt:hover .box, .rowopt:hover .dot, .opt:hover .box { border-color: rgba(0,0,0,.75); }
     .rowopt:hover input:checked + .box, .opt:hover input:checked + .box { border-color: ${BLUE}; }
     .check input:focus-visible + .box, .radio input:focus-visible + .dot { outline: 2px solid ${BLUE}; outline-offset: 2px; }
-    .rowopt .count { margin: 0; }
-    .rowopt.has-extra > label { flex: 0 1 auto; }
-    .rowopt .count input { height: 28px; width: 52px; }
+    .rowopt .title-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .rowopt .title-line b { display: inline; }
+    .stepper { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; color: rgba(0,0,0,.75); }
+    .stepper .num { display: inline-flex; align-items: stretch; height: 28px; border: 1px solid rgba(0,0,0,.6); border-radius: 4px; overflow: hidden; background: #fff; }
+    .stepper .num:focus-within { border-color: ${BLUE}; box-shadow: 0 0 0 1px ${BLUE}; }
+    .stepper button { all: unset; cursor: pointer; width: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; color: rgba(0,0,0,.75); }
+    .stepper button:hover { background: #eef3f8; }
+    .stepper button:focus-visible { outline: 2px solid ${BLUE}; outline-offset: -2px; }
+    .stepper button:disabled { color: rgba(0,0,0,.25); cursor: default; background: none; }
+    .stepper input { width: 36px; border: 0; border-left: 1px solid rgba(0,0,0,.15); border-right: 1px solid rgba(0,0,0,.15); padding: 0; font: inherit; text-align: center; outline: none; }
     .samples { display: grid; gap: 6px; }
     .sample { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 8px; border-radius: 6px; background: rgba(0,0,0,.03); }
     .sample .txt { flex: 1; min-width: 0; }
@@ -231,7 +238,7 @@
     .step b { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: ${BLUE}; color: #fff; font-size: 12px; }
 
     /* Option cards with a picture. */
-    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .opt { position: relative; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.1); cursor: pointer; background: #fff; transition: box-shadow .15s; }
     .opt:hover { box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 2px 6px rgba(0,0,0,.08); }
     .opt.on { box-shadow: 0 0 0 2px ${BLUE}; }
@@ -283,7 +290,9 @@
     creator: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#56687a"/><path d="M5 11l.6-2.4 4.6-4.6 1.8 1.8-4.6 4.6z" fill="#fff"/></svg>',
     influencer: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0a66c2"/><path d="M4.4 6.6h1.5V11.6H4.4zM5.15 4a.85.85 0 110 1.7.85.85 0 010-1.7zM7.2 6.6h1.4v.7c.3-.5.8-.8 1.6-.8 1.4 0 1.7.9 1.7 2.1v3H10.4V9c0-.6 0-1.2-.8-1.2s-.9.6-.9 1.2v2.6H7.2z" fill="#fff"/></svg>',
   };
-  const sampleName = (badge) => `<span class="who-sample">Jane Doe ${badge ? BADGE_ICON[badge] : ''}<i>· 2nd</i></span>`;
+  // The Content Credentials "cr" pin, as LinkedIn shows it on AI images.
+  const CR_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" role="img" aria-label="Content Credentials"><path d="M2 12C2 6.477 6.477 2 12 2s10 4.477 10 10v10H12C6.477 22 2 17.523 2 12Z" fill="#fff"/><path fill-rule="evenodd" clip-rule="evenodd" d="M20.267 12v8.267H12A8.267 8.267 0 1 1 20.267 12ZM2 12C2 6.477 6.477 2 12 2s10 4.477 10 10v10H12C6.477 22 2 17.523 2 12Zm3.975.396c0 2.063 1.386 3.802 3.604 3.802 1.824 0 3.053-1.201 3.35-2.77h-1.795c-.226.72-.806 1.159-1.555 1.159-1.116 0-1.851-.877-1.851-2.191 0-1.314.735-2.19 1.851-2.19.721 0 1.287.41 1.527 1.088h1.809c-.325-1.527-1.54-2.7-3.336-2.7-2.218 0-3.604 1.739-3.604 3.802Zm9.365-3.604h-1.696V16h1.767v-3.76c0-.706.197-1.172.537-1.455.296-.269.692-.41 1.328-.41h.452V8.707h-.438c-.933 0-1.554.34-1.95.862v-.777Z" fill="#222"/></svg>';
+  const sampleName = (badge) => `<span class="who-sample">Simon Diff ${badge ? BADGE_ICON[badge] : ''}<i>· 2nd</i></span>`;
 
   const BADGE_OPTIONS = [
     ['premium', 'Premium members', 'The gold Premium badge.'],
@@ -293,7 +302,7 @@
 
   // Settings tabs: what gets hidden by its words, by who wrote it, by its
   // pictures, LinkedIn's own ads and boxes, the numbers, and how it all works.
-  const TABS = [['content', 'Content'], ['people', 'People'], ['media', 'Media'], ['ads', 'Ads'], ['stats', 'Stats'], ['general', 'General']];
+  const TABS = [['content', 'Content'], ['people', 'People'], ['media', 'Media'], ['ads', 'Ads'], ['general', 'General']];
 
   const PANEL_OPTIONS = [
     ['games', 'Puzzle games', 'The games box in the right column.'],
@@ -563,8 +572,7 @@
             h('span', { class: 'radio' },
               h('input', { type: 'radio', name, value: v, checked: value === v, onchange: () => onpick(v) }),
               h('span', { class: 'dot' })),
-            h('div', {}, h('b', {}, title), sub ? h('span', { class: 'sub' }, sub) : null)),
-          extra || null)));
+            h('div', {}, extra ? h('span', { class: 'title-line' }, h('b', {}, title), extra) : h('b', {}, title), sub ? h('span', { class: 'sub' }, sub) : null)))));
     }
 
     function optionCard(title, sub, pic, checked, onchange) {
@@ -618,16 +626,28 @@
           checkRow(title, sub, !!b[id], (on) => save((s) => { s.badges[id] = on; }), sampleName(id)))),
         h('div', { class: 'rows' },
           checkRow('The badges themselves', 'Keep the posts, just take the badges off the names.', !!b.icons, (on) => save((s) => { s.badges.icons = on; }),
-            `${sampleName('premium')}<span class="arrow">→</span>${sampleName(null)}`)));
+            `<span class="stack">${sampleName('premium')}<span class="arrow">↓</span>${sampleName(null)}</span>`)));
     }
 
     function emojiSection() {
       const E = settings.emoji;
-      const max = h('label', { class: 'count' },
-        h('input', {
-          type: 'number', min: '0', max: '99', value: String(E.max), 'aria-label': 'Most emojis allowed',
-          onchange: (e) => save((s) => { s.emoji.max = Math.max(0, Math.min(99, parseInt(e.target.value, 10) || 0)); s.emoji.mode = 'more'; }),
-        }), 'emojis');
+      // − [n] + : digits only, 0 to 99.
+      const setMax = (n) => save((s) => { s.emoji.max = Math.max(0, Math.min(99, n)); s.emoji.mode = 'more'; });
+      const input = h('input', {
+        type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: '2', value: String(E.max), 'aria-label': 'Most emojis allowed',
+        onkeydown: (e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setMax(E.max + (e.key === 'ArrowUp' ? 1 : -1)); return; }
+          if (e.key.length === 1 && !/[0-9]/.test(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault();
+        },
+        oninput: (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 2); if (v !== e.target.value) e.target.value = v; },
+        onchange: (e) => setMax(parseInt(e.target.value, 10) || 0),
+      });
+      const max = h('span', { class: 'stepper' },
+        h('span', { class: 'num' },
+          h('button', { type: 'button', 'aria-label': 'Fewer', disabled: E.max <= 0, onclick: () => setMax(E.max - 1) }, '−'),
+          input,
+          h('button', { type: 'button', 'aria-label': 'More', disabled: E.max >= 99, onclick: () => setMax(E.max + 1) }, '+')),
+        'emojis');
       return h('section', {},
         h('h2', {}, 'Emojis'),
         h('p', { class: 'hint' }, 'For feeds that look like a slot machine 🎰🚀🔥.'),
@@ -642,7 +662,7 @@
       return h('section', {},
         h('h2', {}, 'AI images'),
         h('p', { class: 'hint' }, 'Images that LinkedIn marks with the ',
-          h('span', { class: 'cr', title: 'Content Credentials', html: '<svg viewBox="0 0 30 18" width="30" height="18" aria-label="CR"><rect x=".5" y=".5" width="29" height="17" rx="8.5" fill="#fff" stroke="rgba(0,0,0,.5)"/><text x="15" y="12.6" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#1d2226">CR</text></svg>' }),
+          h('span', { class: 'cr', title: 'Content Credentials', html: CR_ICON }),
           ' (Content Credentials) badge in their corner, which says they were made or edited with AI.'),
         radioRows('AI images', [
           ['off', 'Off', 'AI images are shown.'],
@@ -740,9 +760,9 @@
           h('section', {},
             h('h2', {}, 'People and pages'),
             h('p', { class: 'hint' }, 'Hide what someone posts or comments, what mentions them, or both, without blocking or unfollowing them. They won’t know. ',
-              'Paste their profile or page address, ', h('code', {}, '/in/jane-doe'), ', or just ', h('code', {}, 'jane-doe'), '. ',
+              'Paste their profile or page address, ', h('code', {}, '/in/simon-diff'), ', or just ', h('code', {}, 'simon-diff'), '. ',
               'Or use the ', h('b', {}, 'Hide posts'), ' button on their profile.'),
-            adder('profiles', 'profile', 'linkedin.com/in/jane-doe, or jane-doe'),
+            adder('profiles', 'profile', 'linkedin.com/in/simon-diff, or simon-diff'),
             ruleList('profiles', 'profile')),
           badgeSection()];
         case 'media': return [
@@ -759,7 +779,6 @@
             h('p', { class: 'hint' }, 'Tick what you’d rather not see.'),
             h('div', { class: 'rows' }, PANEL_OPTIONS.map(([id, title, sub]) =>
               checkRow(title, sub, !!settings.panels[id], (on) => save((s) => { s.panels[id] = on; })))))];
-        case 'stats': return [statsSection()];
         default: return [
           h('section', {},
             h('h2', {}, 'When something is hidden'),
@@ -773,7 +792,8 @@
               h('p', {}, settings.mode === 'remove'
                 ? 'Hidden items are simply gone. The feed closes up around them. (Hover the picture to see it again.)'
                 : ['Each hidden item shrinks to one line that says which rule hid it, with a ', h('b', {}, 'Show'), ' button to see it anyway.']))),
-          syncSection()];
+          syncSection(),
+          statsSection()];
       }
     }
 

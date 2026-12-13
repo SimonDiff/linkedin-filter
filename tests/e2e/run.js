@@ -126,17 +126,31 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.match(dialogText, /crypto/);
   // Every tab draws, and People holds the profile rules.
   const tabs = {};
-  for (const id of ['content', 'people', 'media', 'ads', 'stats', 'general']) {
+  for (const id of ['content', 'people', 'media', 'ads', 'general']) {
     tabs[id] = await page.$eval('#lf-settings', (h, id) => { h.shadowRoot.querySelector(`#tab-${id}`).click(); return [...h.shadowRoot.querySelectorAll('.body h2')].map((x) => x.textContent).join(', '); }, id);
   }
   assert.deepEqual(tabs, {
     content: 'Keywords, Languages, Emojis', people: 'People and pages, Badges', media: 'AI images, Pictures',
-    ads: 'Ads and boxes', stats: 'Stats', general: 'When something is hidden, Sync',
+    ads: 'Ads and boxes', general: 'When something is hidden, Sync, Stats',
   });
   await page.$eval('#lf-settings', (h) => h.shadowRoot.querySelector('#tab-people').click());
   assert.match(await page.$eval('#lf-settings', (h) => h.shadowRoot.textContent), /spammy-guru/);
   if (shots) await page.screenshot({ path: path.join(shots, 'settings-tabs.png') });
   await page.$eval('#lf-settings', (h) => h.shadowRoot.querySelector('#tab-content').click());
+  // Emoji count: − and + buttons, digits only.
+  const emojiNow = async () => (await worker.evaluate(() => LF.store.load())).emoji;
+  const before = await emojiNow();
+  await page.$eval('#lf-settings', (h) => h.shadowRoot.querySelector('.stepper button[aria-label="More"]').click());
+  await page.waitForTimeout(300);
+  assert.deepEqual(await emojiNow(), { mode: 'more', max: before.max + 1 });
+  await page.locator('#lf-settings .stepper input').fill('');
+  await page.locator('#lf-settings .stepper input').pressSequentially('x7b');
+  assert.equal(await page.locator('#lf-settings .stepper input').inputValue(), '7');
+  await page.locator('#lf-settings .stepper input').press('Enter');
+  await page.waitForTimeout(300);
+  assert.equal((await emojiNow()).max, 7);
+  await worker.evaluate((e) => LF.store.load().then((s) => LF.store.save({ ...s, emoji: e })), before);
+  await page.waitForTimeout(300);
   console.log('ok settings dialog');
   if (shots) {
     await page.reload();
@@ -334,7 +348,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const opts = await ctx.newPage();
   await opts.goto(`chrome-extension://${new URL(worker.url()).host}/src/options.html`);
   await opts.waitForTimeout(800);
-  await opts.evaluate(() => document.getElementById('app').shadowRoot.querySelector('#tab-stats').click());
+  await opts.evaluate(() => document.getElementById('app').shadowRoot.querySelector('#tab-general').click());
   const statsText = await opts.evaluate(() => document.getElementById('app').shadowRoot.querySelector('section.stats').textContent);
   assert.match(statsText, /Added up from 2 computers/);
   assert.match(statsText, new RegExp(`${local.total + 10}since`));
