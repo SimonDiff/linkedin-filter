@@ -257,8 +257,8 @@
 
   function judgePost(el) {
     const p = settings.panels;
-    if (p.promoted && hasLabel(el, CONFIG.promotedLabel, POST_EXCLUDE)) return { ruleId: 'panel:promoted', label: 'promoted post', reason: 'it’s an ad' };
-    if (p.suggested && hasLabel(el, CONFIG.suggestedLabel, POST_EXCLUDE)) return { ruleId: 'panel:suggested', label: 'suggested post', reason: 'suggested by LinkedIn' };
+    if (p.promoted && hasLabel(el, CONFIG.promotedLabel, POST_EXCLUDE)) return { ruleId: 'panel:promoted', label: 'promoted post', reason: 'it’s an ad', text: ownText(el, POST_EXCLUDE) };
+    if (p.suggested && hasLabel(el, CONFIG.suggestedLabel, POST_EXCLUDE)) return { ruleId: 'panel:suggested', label: 'suggested post', reason: 'suggested by LinkedIn', text: ownText(el, POST_EXCLUDE) };
     const item = readItem(el, 'post', POST_EXCLUDE);
     return judged(R.evaluate(item, rulesHere()), item);
   }
@@ -419,7 +419,27 @@
       if (!ok) break;
       s = p;
     }
+    if (kind === 'post') {
+      // If the post still sits inside a card that LinkedIn draws around it
+      // (with its reactions and comments under it), hide the whole card:
+      // otherwise the card's outline shows around our line, and its comments
+      // stay. The card is found by how it looks, not by class names.
+      for (let a = s.parentElement, i = 0; a && i < 6 && !a.matches(STOP); a = a.parentElement, i++) {
+        if (holdsOtherPost(a, el)) break;
+        if (drawsCard(a)) { s = a; break; }
+      }
+      for (let p = s.parentElement; p && !p.matches(STOP) && [...p.children].every((c) => c === s || ignorable(c)); p = p.parentElement) s = p;
+    }
     return s;
+  }
+
+  const holdsOtherPost = (a, el) => [...a.querySelectorAll(POST)].some((x) => x !== el && !el.contains(x) && !x.contains(el));
+  function drawsCard(a) {
+    const cs = getComputedStyle(a);
+    if (cs.display === 'contents' || cs.display === 'none') return false;
+    const edge = cs.boxShadow !== 'none' || parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.borderBottomWidth) > 0;
+    const filled = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent' && parseFloat(cs.borderTopLeftRadius) > 0;
+    return edge || filled;
   }
 
 

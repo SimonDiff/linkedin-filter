@@ -72,6 +72,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await check('#p-it', 'collapsed', /mentions “crypto”/);
   assert.equal(await page.isVisible('#c-it'), false, 'comments of a hidden post are hidden too');
   assert.equal(await page.$eval('#card-it', (c) => c.closest('[data-lf-state]').dataset.lfState), 'collapsed');
+  // Same, when the card also holds a reactions row and comments LinkedIn
+  // doesn't label as such: the whole card goes, no outline around the bar.
+  await check('#p-ad2', 'collapsed', /it’s an ad/);
+  assert.equal(await page.$eval('#card-ad2', (c) => !!c.closest('[data-lf-state]')), true, 'the ad card goes too, no second outline');
+  await check('#p-it2', 'collapsed', /mentions “crypto”/);
+  assert.equal(await page.isVisible('#c-it2'), false, 'comments in the card are hidden');
+  assert.equal(await page.$eval('#card-it2', (c) => !!c.closest('[data-lf-state]')), true, 'the whole card is hidden');
+  assert.equal(await page.$eval('#card-it2', (c) => !c.closest('[data-lf-state]').querySelector('.lf-bar')), true, 'the bar is outside the card');
   await check('#r-games', 'collapsed', /^Puzzle games hidden$/);
   await check('#r-ad', 'collapsed', /^Ad hidden$/);
   await check('#r-follow', null);
@@ -90,7 +98,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // The chip next to "Select feed view" shows the count.
   const chip = await page.$eval('.lf-chip', (c) => c.shadowRoot.querySelector('button').textContent.trim());
-  assert.match(chip, /^7 hidden$/);
+  assert.match(chip, /^9 hidden$/);
   // On the same line as "Select feed view", at the left.
   const [chipBox, ctlBox] = await page.evaluate(() => [document.querySelector('.lf-chip'), [...document.querySelectorAll('main button')].find((b) => /Select feed view/.test(b.textContent))].map((e) => e.getBoundingClientRect().toJSON()));
   assert.ok(Math.abs((chipBox.top + chipBox.height / 2) - (ctlBox.top + ctlBox.height / 2)) < 3, 'chip not on the same line');
@@ -118,11 +126,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.match(dialogText, /crypto/);
   // Every tab draws, and People holds the profile rules.
   const tabs = {};
-  for (const id of ['content', 'people', 'images', 'ads', 'stats', 'general']) {
+  for (const id of ['content', 'people', 'media', 'ads', 'stats', 'general']) {
     tabs[id] = await page.$eval('#lf-settings', (h, id) => { h.shadowRoot.querySelector(`#tab-${id}`).click(); return [...h.shadowRoot.querySelectorAll('.body h2')].map((x) => x.textContent).join(', '); }, id);
   }
   assert.deepEqual(tabs, {
-    content: 'Keywords, Languages, Emojis', people: 'People and pages, Badges', images: 'AI images, Pictures',
+    content: 'Keywords, Languages, Emojis', people: 'People and pages, Badges', media: 'AI images, Pictures',
     ads: 'Ads and boxes', stats: 'Stats', general: 'When something is hidden, Sync',
   });
   await page.$eval('#lf-settings', (h) => h.shadowRoot.querySelector('#tab-people').click());
@@ -142,7 +150,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // Stats were recorded once per item (a reload doesn't count them again).
   const stats = await worker.evaluate(() => chrome.storage.local.get('stats').then((r) => r.stats));
-  assert.equal(stats.total, 7, `stats total ${stats.total}`);
+  assert.equal(stats.total, 9, `stats total ${stats.total}`);
   console.log('ok stats', JSON.stringify(Object.values(stats.days)[0]));
 
   // Turning on "Add to your feed", avatar hiding and remove mode.
