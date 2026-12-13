@@ -159,7 +159,15 @@
     for (const r of settings.profiles || []) {
       if (r.enabled === false) continue;
       const m = parseProfile(r.value);
-      if (m.ok) out.push({ ...r, type: 'profile', match: (item) => m.test(item.profiles || []) });
+      // match: 'by' (they posted or commented), 'mentions' (they're
+      // @mentioned in the text) or 'both'. Older rules have none: 'by'.
+      const where = r.match || 'by';
+      if (m.ok) {
+        out.push({
+          ...r, type: 'profile', key: m.key,
+          match: (item) => (where !== 'mentions' && m.test(item.profiles || [])) || (where !== 'by' && m.test(item.mentions || [])),
+        });
+      }
     }
     const b = settings.badges || {};
     for (const id of Object.keys(BADGES)) {
