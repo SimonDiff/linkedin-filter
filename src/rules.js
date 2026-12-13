@@ -121,7 +121,7 @@
     // dashes, no spaces.
     if (!key && /^@?[\p{L}\p{N}][\p{L}\p{N}_.%-]*$/u.test(src)) key = profileKey(`in/${src.replace(/^@/, '')}`);
     if (key) return { ok: true, key, test: (profiles) => profiles.some((p) => p.key === key) };
-    return { ok: false, error: 'Use their profile address, or just the name from it, like jane-doe', test: () => false };
+    return { ok: false, error: 'Use their profile address, or just the name from it, like simon-diff', test: () => false };
   }
 
   // Compiles the stored rule lists once per settings change.
