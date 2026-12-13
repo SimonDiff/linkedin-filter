@@ -126,11 +126,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.match(dialogText, /crypto/);
   // Every tab draws, and People holds the profile rules.
   const tabs = {};
-  for (const id of ['content', 'people', 'images', 'ads', 'stats', 'general']) {
+  for (const id of ['content', 'people', 'media', 'ads', 'stats', 'general']) {
     tabs[id] = await page.$eval('#lf-settings', (h, id) => { h.shadowRoot.querySelector(`#tab-${id}`).click(); return [...h.shadowRoot.querySelectorAll('.body h2')].map((x) => x.textContent).join(', '); }, id);
   }
   assert.deepEqual(tabs, {
-    content: 'Keywords, Languages, Emojis', people: 'People and pages, Badges', images: 'AI images, Pictures',
+    content: 'Keywords, Languages, Emojis', people: 'People and pages, Badges', media: 'AI images, Pictures',
     ads: 'Ads and boxes', stats: 'Stats', general: 'When something is hidden, Sync',
   });
   await page.$eval('#lf-settings', (h) => h.shadowRoot.querySelector('#tab-people').click());

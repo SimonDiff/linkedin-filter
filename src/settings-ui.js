@@ -28,7 +28,7 @@
     :host { all: initial; }
     * { box-sizing: border-box; }
     .panel { font: 14px/1.45 ${FONT}; color: rgba(0,0,0,.9); background: #fff; }
-    .panel.dialog { display: flex; flex-direction: column; height: min(780px, calc(100vh - 96px)); }
+    .panel.dialog { display: flex; flex-direction: column; max-height: calc(100vh - 96px); }
     .panel.dialog .body { flex: 1; overflow: auto; overscroll-behavior: contain; }
 
     header { display: flex; align-items: center; gap: 12px; padding: 14px 16px 4px 24px; }
@@ -167,11 +167,12 @@
     .sample .txt b { font-weight: 700; color: rgba(0,0,0,.9); }
     .sample.hidden .txt b { color: rgba(0,0,0,.55); }
     /* Operator buttons under a rule field. */
-    .ops { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-    .ops button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 4px; border-radius: 13px;
-      font-size: 12px; font-weight: 600; color: rgba(0,0,0,.7); background: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
-    .ops button:hover { box-shadow: inset 0 0 0 1px ${BLUE}; color: ${BLUE}; }
-    .ops button:focus-visible { outline: 2px solid ${BLUE}; }
+    .ops { display: inline-flex; flex-wrap: wrap; margin: 0 0 8px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); background: #fff; overflow: hidden; }
+    .ops button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 8px;
+      font-size: 13px; font-weight: 600; color: rgba(0,0,0,.7); }
+    .ops button + button { box-shadow: inset 1px 0 0 rgba(0,0,0,.12); }
+    .ops button:hover { background: #eef3f8; color: ${BLUE}; }
+    .ops button:focus-visible { outline: 2px solid ${BLUE}; outline-offset: -2px; }
     .ops code { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #e8f0f9; color: #004182; font-weight: 700; }
     /* Plain switch rows. */
     .rows { border: 1px solid rgba(0,0,0,.08); border-radius: 8px; overflow: hidden; }
@@ -190,6 +191,12 @@
     .rowopt span.sub { display: block; font-size: 12px; color: rgba(0,0,0,.6); }
     .rowopt > label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; }
     .rowopt .verdict { visibility: hidden; }
+    .row-pic { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+    .row-pic .arrow { color: rgba(0,0,0,.4); }
+    .who-sample { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: #f4f2ee; font-size: 13px; font-weight: 600; color: rgba(0,0,0,.85); white-space: nowrap; }
+    .who-sample i { font-style: normal; font-weight: 400; color: rgba(0,0,0,.55); }
+    .who-sample svg { display: block; }
+    .cr { display: inline-block; vertical-align: -3px; margin: 0 2px; }
     .rowopt.on .verdict { visibility: visible; }
     /* Our own checkbox and radio: a box with a tick, a ring with a dot. */
     .check, .radio { position: relative; display: inline-flex; flex: none; }
@@ -230,7 +237,6 @@
     .opt.on { box-shadow: 0 0 0 2px ${BLUE}; }
     .opt .pic { position: relative; }
     .opt .pic svg { display: block; width: 100%; height: auto; transition: opacity .2s, filter .2s; }
-    .opt.on .pic svg { opacity: .35; filter: grayscale(1); }
     .opt .tag { position: absolute; top: 8px; left: 8px; display: none; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #b0007f; background: #ffe3f6; border-radius: 10px; padding: 2px 8px; text-transform: uppercase; letter-spacing: .02em; }
     .opt.on .tag { display: inline-flex; }
     .opt .meta { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px 12px; }
@@ -266,11 +272,19 @@
   const SCOPES = [['all', 'Posts and comments'], ['posts', 'Posts only'], ['comments', 'Comments only']];
   const scopeLabel = (s) => (SCOPES.find(([k]) => k === s) || SCOPES[0])[1];
   // For people and pages: what they wrote, what mentions them, or both.
-  const MATCHES = [['by', 'Posts and comments by them', 'By them'], ['mentions', 'Posts and comments that mention them', 'Mentioning them'], ['both', 'Both', 'By or mentioning them']];
+  const MATCHES = [['by', 'Content by them', 'Content by them'], ['mentions', 'Mentions of them', 'Mentions of them'], ['both', 'Content by and mentions of them', 'Content by and mentions of them']];
   const matchLabel = (m) => (MATCHES.find(([k]) => k === m) || MATCHES[0])[2];
 
   // Languages Chrome's detector knows well, most used on LinkedIn first.
   const LANGUAGES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'nl', 'pl', 'tr', 'ru', 'uk', 'ar', 'hi', 'zh', 'ja', 'ko', 'id', 'sv', 'da', 'no', 'fi', 'cs', 'ro', 'el', 'hu', 'he', 'vi', 'th'];
+  // Small look-alikes of the badges, next to a sample name, for reference.
+  const BADGE_ICON = {
+    premium: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#c37d16"/><path d="M4 6.5h1.6V12H4zM4.8 3.6a.9.9 0 110 1.8.9.9 0 010-1.8zM7 6.5h1.5v.8c.3-.5.9-.9 1.7-.9 1.5 0 1.8 1 1.8 2.3V12h-1.6V9c0-.7 0-1.3-.8-1.3s-1 .6-1 1.3v3H7z" fill="#fff"/></svg>',
+    creator: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#56687a"/><path d="M5 11l.6-2.4 4.6-4.6 1.8 1.8-4.6 4.6z" fill="#fff"/></svg>',
+    influencer: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0a66c2"/><path d="M4.4 6.6h1.5V11.6H4.4zM5.15 4a.85.85 0 110 1.7.85.85 0 010-1.7zM7.2 6.6h1.4v.7c.3-.5.8-.8 1.6-.8 1.4 0 1.7.9 1.7 2.1v3H10.4V9c0-.6 0-1.2-.8-1.2s-.9.6-.9 1.2v2.6H7.2z" fill="#fff"/></svg>',
+  };
+  const sampleName = (badge) => `<span class="who-sample">Jane Doe ${badge ? BADGE_ICON[badge] : ''}<i>· 2nd</i></span>`;
+
   const BADGE_OPTIONS = [
     ['premium', 'Premium members', 'The gold Premium badge.'],
     ['creator', 'Creators', 'People with the Creator badge.'],
@@ -279,7 +293,7 @@
 
   // Settings tabs: what gets hidden by its words, by who wrote it, by its
   // pictures, LinkedIn's own ads and boxes, the numbers, and how it all works.
-  const TABS = [['content', 'Content'], ['people', 'People'], ['images', 'Images'], ['ads', 'Ads'], ['stats', 'Stats'], ['general', 'General']];
+  const TABS = [['content', 'Content'], ['people', 'People'], ['media', 'Media'], ['ads', 'Ads'], ['stats', 'Stats'], ['general', 'General']];
 
   const PANEL_OPTIONS = [
     ['games', 'Puzzle games', 'The games box in the right column.'],
@@ -532,10 +546,11 @@
 
     // A "hide this" choice: checkbox on the left, the same Hidden tag as in
     // the keyword examples on the right once it's ticked.
-    function checkRow(title, sub, checked, onchange) {
+    function checkRow(title, sub, checked, onchange, pic) {
       return h('label', { class: `rowopt${checked ? ' on' : ''}` },
         checkbox(checked, title, onchange),
         h('div', {}, h('b', {}, title), sub ? h('span', { class: 'sub' }, sub) : null),
+        pic ? h('span', { class: 'row-pic', html: pic }) : null,
         h('span', { class: 'verdict hide' }, 'Hidden'));
     }
 
@@ -600,9 +615,10 @@
         h('h2', {}, 'Badges'),
         h('p', { class: 'hint' }, 'Hide posts and comments by people with these badges.'),
         h('div', { class: 'rows' }, BADGE_OPTIONS.map(([id, title, sub]) =>
-          checkRow(title, sub, !!b[id], (on) => save((s) => { s.badges[id] = on; })))),
+          checkRow(title, sub, !!b[id], (on) => save((s) => { s.badges[id] = on; }), sampleName(id)))),
         h('div', { class: 'rows' },
-          checkRow('The badges themselves', 'Keep the posts, just take the badges off the names.', !!b.icons, (on) => save((s) => { s.badges.icons = on; }))));
+          checkRow('The badges themselves', 'Keep the posts, just take the badges off the names.', !!b.icons, (on) => save((s) => { s.badges.icons = on; }),
+            `${sampleName('premium')}<span class="arrow">→</span>${sampleName(null)}`)));
     }
 
     function emojiSection() {
@@ -625,7 +641,8 @@
     function aiImageSection() {
       return h('section', {},
         h('h2', {}, 'AI images'),
-        h('p', { class: 'hint' }, 'Images that LinkedIn marks with the ', h('b', {}, 'CR'),
+        h('p', { class: 'hint' }, 'Images that LinkedIn marks with the ',
+          h('span', { class: 'cr', title: 'Content Credentials', html: '<svg viewBox="0 0 30 18" width="30" height="18" aria-label="CR"><rect x=".5" y=".5" width="29" height="17" rx="8.5" fill="#fff" stroke="rgba(0,0,0,.5)"/><text x="15" y="12.6" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#1d2226">CR</text></svg>' }),
           ' (Content Credentials) badge in their corner, which says they were made or edited with AI.'),
         radioRows('AI images', [
           ['off', 'Off', 'AI images are shown.'],
@@ -728,7 +745,7 @@
             adder('profiles', 'profile', 'linkedin.com/in/jane-doe, or jane-doe'),
             ruleList('profiles', 'profile')),
           badgeSection()];
-        case 'images': return [
+        case 'media': return [
           aiImageSection(),
           h('section', {},
             h('h2', {}, 'Pictures'),
@@ -760,6 +777,26 @@
       }
     }
 
+    // In the dialog, the window grows or shrinks to the new tab's content,
+    // smoothly (up to the screen's height; past that the content scrolls).
+    function switchTab(id) {
+      if (id === tab) return;
+      const from = panel.getBoundingClientRect().height;
+      tab = id;
+      draw();
+      panel.querySelector('.body').scrollTop = 0;
+      if (!opts.onClose) return;
+      const to = panel.getBoundingClientRect().height;
+      if (Math.abs(to - from) < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      panel.style.height = `${from}px`;
+      panel.getBoundingClientRect(); // apply it before animating
+      panel.style.transition = 'height .22s cubic-bezier(.2,.8,.2,1)';
+      panel.style.height = `${to}px`;
+      const done = () => { panel.style.height = ''; panel.style.transition = ''; };
+      panel.addEventListener('transitionend', done, { once: true });
+      setTimeout(done, 400);
+    }
+
     function draw() {
       if (!settings) return;
       const body0 = panel.querySelector('.body');
@@ -775,7 +812,7 @@
             h('span', { html: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M13.42 12L20 18.58 18.58 20 12 13.42 5.42 20 4 18.58 10.58 12 4 5.42 5.42 4 12 10.58 18.58 4 20 5.42z"/></svg>' })) : null),
         h('nav', { class: 'tabs', role: 'tablist', 'aria-label': 'Settings' }, TABS.map(([id, label]) => h('button', {
           type: 'button', role: 'tab', id: `tab-${id}`, 'aria-selected': String(tab === id), 'aria-controls': 'tab-panel',
-          onclick: () => { tab = id; draw(); panel.querySelector('.body').scrollTop = 0; },
+          onclick: () => switchTab(id),
         }, label))),
         h('div', { class: `body${settings.enabled ? '' : ' paused'}`, id: 'tab-panel', role: 'tabpanel', 'aria-labelledby': `tab-${tab}` },
           tabContent()),
