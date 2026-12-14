@@ -430,7 +430,33 @@
       }
       for (let p = s.parentElement; p && !p.matches(STOP) && [...p.children].every((c) => c === s || ignorable(c)); p = p.parentElement) s = p;
     }
+    return liftSlot(s, el);
+  }
+
+  // Last, by what's on screen: while everything else in the parent shows
+  // nothing (empty frames, spacers, a divider, things already hidden), the
+  // parent goes too. However LinkedIn draws its card (a border, a shadow, a
+  // pseudo-element, padding around an empty footer), once our item is the
+  // only thing in it, the whole card is replaced by our line instead of
+  // leaving an empty outline under it.
+  function liftSlot(s, el) {
+    for (let i = 0; i < 8; i++) {
+      const p = s.parentElement;
+      if (!p || p.matches(STOP) || holdsOtherItem(p, el, s)) break;
+      if (![...p.children].every((c) => c === s || ignorable(c) || showsNothing(c))) break;
+      s = p;
+    }
     return s;
+  }
+  const ITEM = `${POST},${COMMENT}`;
+  const holdsOtherItem = (a, el, s = el) => [...a.querySelectorAll(ITEM)].some((x) => !s.contains(x) && !x.contains(el));
+  function showsNothing(c) {
+    if (c.dataset.lfState || c.querySelector('[data-lf-state], [data-lf-kind]')) return false; // another hidden item: not ours to merge
+    if ('lfGhost' in c.dataset) return true;
+    const cs = getComputedStyle(c);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return true;
+    if (c.textContent.trim() || c.querySelector('img, video, iframe, canvas, svg, button, a, input, textarea, select')) return false;
+    return c.getBoundingClientRect().height < 24;
   }
 
   const holdsOtherPost = (a, el) => [...a.querySelectorAll(POST)].some((x) => x !== el && !el.contains(x) && !x.contains(el));
@@ -470,6 +496,7 @@
     }
     const bar = b.bar;
     bar.lfTarget = slot;
+    bar.lfItem = el;
     if (slot.previousSibling !== bar) slot.before(bar);
     const sr = bar.shadowRoot;
     // "Post hidden · mentions “crypto”", "Comment hidden · by Jane Doe",
@@ -496,6 +523,7 @@
     for (const bar of document.querySelectorAll('.lf-bar')) {
       const t = bar.lfTarget;
       if (!t || !t.isConnected) bar.remove();
+      else if (bar.lfItem && holdsOtherItem(t, bar.lfItem)) { const st = state.get(bar.lfItem); if (st) apply(bar.lfItem, st); } // something new loaded into it
       else if (bar.nextSibling !== t && t.dataset.lfState && t.dataset.lfState !== 'removed') t.before(bar);
     }
     sweepGhosts();
@@ -569,12 +597,19 @@
     markAiImages();
     sweepBars();
     const n = count();
-    for (const fn of countListeners) fn(n);
+    const kinds = countKinds();
+    for (const fn of countListeners) fn(n, kinds);
   }
 
   // How many items on this page are hidden right now.
   function count() {
     return document.querySelectorAll('[data-lf-kind]').length;
+  }
+  // The same, by kind: { post, comment, panel }.
+  function countKinds() {
+    const k = { post: 0, comment: 0, panel: 0 };
+    for (const el of document.querySelectorAll('[data-lf-kind]')) k[el.dataset.lfKind] = (k[el.dataset.lfKind] || 0) + 1;
+    return k;
   }
 
   let timer = null;

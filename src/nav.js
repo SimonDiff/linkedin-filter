@@ -174,14 +174,20 @@
     return host;
   }
 
-  function setChipCount(n) {
+  // "4 posts hidden", "3 posts, 1 comment hidden", "1 box hidden".
+  const NOUNS = [['post', 'post', 'posts'], ['comment', 'comment', 'comments'], ['panel', 'box', 'boxes']];
+  function setChipCount(n, kinds) {
     if (!chip) return;
     const t = chip.shadowRoot.querySelector('.t');
     t.textContent = '';
-    if (n) {
-      const b = document.createElement('b');
-      b.textContent = n;
-      t.append(b, ' hidden');
+    const parts = NOUNS.map(([k, one, many]) => [(kinds || {})[k] || 0, one, many]).filter(([c]) => c);
+    if (n && parts.length) {
+      parts.forEach(([c, one, many], i) => {
+        const b = document.createElement('b');
+        b.textContent = c;
+        t.append(i ? ', ' : '', b, ` ${c === 1 ? one : many}`);
+      });
+      t.append(' hidden');
     } else t.textContent = CONFIG.name;
   }
 
@@ -197,8 +203,8 @@
 
   // On the same line as "Select feed view", at the left end: the chip goes
   // into the full-width row that holds the control, pinned to its left edge.
-  function placeChip(n) {
-    if (chip && chip.isConnected) { setChipCount(n); return; }
+  function placeChip(n, kinds) {
+    if (chip && chip.isConnected) { setChipCount(n, kinds); return; }
     const control = [...document.querySelectorAll('main button, main [role="button"]')].find((b) => CONFIG.feedViewLabel.test(textOf(b)));
     if (!control) return;
     chip = chip || makeChip();
@@ -216,7 +222,7 @@
       while (c.parentElement && c.parentElement.children.length === 1 && !c.parentElement.matches('main')) c = c.parentElement;
       c.before(chip);
     }
-    setChipCount(n);
+    setChipCount(n, kinds);
     log('added feed chip');
   }
 
@@ -358,7 +364,7 @@
     watchMoreMenu();
     store.load().then((s) => { profiles = s.profiles; placeProfileButton(); placeBanner(); });
     store.onChange((s) => { profiles = s.profiles; updateProfileButton(); placeBanner(); });
-    root.LF.scanner.onCount((n) => { placeChip(n); placeProfileButton(); placeBanner(); });
+    root.LF.scanner.onCount((n, kinds) => { placeChip(n, kinds); placeProfileButton(); placeBanner(); });
   }
 
   root.LF = Object.assign(root.LF || {}, { nav: { start, openSettings, closeSettings }, openSettings });
