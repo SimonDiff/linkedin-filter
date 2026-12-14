@@ -79,6 +79,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await check('#p-it2', 'collapsed', /mentions “crypto”/);
   assert.equal(await page.isVisible('#c-it2'), false, 'comments in the card are hidden');
   assert.equal(await page.$eval('#card-it2', (c) => !!c.closest('[data-lf-state]')), true, 'the whole card is hidden');
+  // A card drawn by a pseudo-element, with an empty strip under the post:
+  // the whole card goes, so no empty outline is left under the line.
+  assert.equal(await page.$eval('#card-ps', (c) => c.dataset.lfState), 'collapsed', 'pseudo-element card is hidden whole');
+  assert.equal(await page.$eval('#card-ps', (c) => !!c.querySelector('.lf-bar')), false, 'bar is outside the pseudo-element card');
   assert.equal(await page.$eval('#card-it2', (c) => !c.closest('[data-lf-state]').querySelector('.lf-bar')), true, 'the bar is outside the card');
   await check('#r-games', 'collapsed', /^Puzzle games hidden$/);
   await check('#r-ad', 'collapsed', /^Ad hidden$/);
@@ -98,7 +102,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // The chip next to "Select feed view" shows the count.
   const chip = await page.$eval('.lf-chip', (c) => c.shadowRoot.querySelector('button').textContent.trim());
-  assert.match(chip, /^9 hidden$/);
+  assert.equal(chip, "7 posts, 1 comment, 2 boxes hidden");
   // On the same line as "Select feed view", at the left.
   const [chipBox, ctlBox] = await page.evaluate(() => [document.querySelector('.lf-chip'), [...document.querySelectorAll('main button')].find((b) => /Select feed view/.test(b.textContent))].map((e) => e.getBoundingClientRect().toJSON()));
   assert.ok(Math.abs((chipBox.top + chipBox.height / 2) - (ctlBox.top + ctlBox.height / 2)) < 3, 'chip not on the same line');
@@ -164,7 +168,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // Stats were recorded once per item (a reload doesn't count them again).
   const stats = await worker.evaluate(() => chrome.storage.local.get('stats').then((r) => r.stats));
-  assert.equal(stats.total, 9, `stats total ${stats.total}`);
+  assert.equal(stats.total, 10, `stats total ${stats.total}`);
   console.log('ok stats', JSON.stringify(Object.values(stats.days)[0]));
 
   // Turning on "Add to your feed", avatar hiding and remove mode.

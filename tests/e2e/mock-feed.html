@@ -20,6 +20,10 @@
   .wrap { display: flex; gap: 24px; justify-content: center; padding: 24px; }
   main { width: 555px; }
   aside { width: 300px; display: flex; flex-direction: column; gap: 8px; }
+  /* A card drawn by a pseudo-element, with an empty footer strip: the shape that left a second line under the bar on LinkedIn. */
+  .pcard { position: relative; padding: 12px 16px 0; margin-bottom: 8px; }
+  .pcard::before { content: ""; position: absolute; inset: 0; background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(140,140,140,.2); z-index: -1; }
+  .pcard .pfoot { height: 8px; }
   .card { background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(140,140,140,.2); padding: 12px 16px; margin-bottom: 8px; }
   .row { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; color: rgba(0,0,0,.6); }
   .row hr { flex: 1; border: 0; border-top: 1px solid rgba(0,0,0,.15); }
@@ -130,6 +134,13 @@
         <div class="social-counts"><span>12</span> · <span>24 comments</span></div>
         <div class="reply-list"><div class="c-item" id="c-it2"><a href="/in/michele2/"><b>Michele P.</b></a><p>Ritengo che questa esperienza sia un esempio.</p></div>
           <button>See 24 more comments</button></div>
+      </div></div>
+      <div class="pcard" id="card-ps"><div class="inner">
+        <div data-view-name="feed-full-update" id="p-ps">
+          <div class="actor"><a href="/in/paolo/"><p>Paolo</p></a></div>
+          <p data-view-name="feed-commentary">Ancora crypto, ancora una volta.</p>
+        </div>
+        <div class="pfoot"></div>
       </div></div>
       <div class="card" id="card-it">
         <div data-view-name="feed-full-update" id="p-it">
