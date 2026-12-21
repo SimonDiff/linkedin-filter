@@ -371,7 +371,10 @@
       box-shadow: 0 0 0 1px var(--color-border-faint, rgba(140,140,140,.2));
     }
     :host([data-gap]) .bar { margin-bottom: 0; }
-    :host([data-in-card]) .bar.revealed { margin: 0; box-shadow: none; border-radius: 0; background: transparent; border-bottom: 1px solid var(--color-border-faint, rgba(140,140,140,.2)); }
+    /* Inside LinkedIn's card, the card is the frame, hidden or shown: our line
+       draws none of its own, so nothing changes shape when you click Show. */
+    :host([data-in-card]) .bar { margin: 0; box-shadow: none; border-radius: 0; background: transparent; }
+    :host([data-in-card]) .bar.revealed { border-bottom: 1px solid var(--color-border-faint, rgba(140,140,140,.2)); }
     .bar.revealed { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
     .bar.comment { font-size: 12px; padding: 6px 0 6px 4px; }
     .icon { display: inline-flex; flex: none; opacity: .8; }
@@ -550,11 +553,9 @@
     sr.querySelector('.bar').classList.toggle('revealed', !!st.revealed && st.kind !== 'comment');
     slot.dataset.lfState = st.revealed ? 'revealed' : 'collapsed';
     if (!st.revealed) absorb(el, b, 'collapsed');
-    setShell(b, st.revealed ? null : shellFor(b, b.bar), '');
-    fitGap(b.bar, !!b.shell);
-    // Shown again inside LinkedIn's card: our line becomes the card's header.
-    const inCard = !!st.revealed && cardAround(b.bar);
-    if (inCard !== b.bar.hasAttribute('data-in-card')) b.bar.toggleAttribute('data-in-card', inCard);
+    setShell(b, null);
+    fitInCard(b.bar);
+    fitGap(b.bar);
   }
 
   // The card LinkedIn draws round the item, when it now shows nothing but our
@@ -580,6 +581,12 @@
   }
   const quiet = (c) => ignorable(c) || 'lfGhost' in c.dataset || getComputedStyle(c).display === 'none'
     || (!c.textContent.trim() && !c.querySelector('img, video, iframe, canvas, svg, button, input, textarea, select'));
+  // Inside LinkedIn's card, hidden or shown, our line takes the card as its
+  // frame (and is its header once shown), so the frame never changes.
+  function fitInCard(bar) {
+    const inCard = cardAround(bar);
+    if (inCard !== bar.hasAttribute('data-in-card')) bar.toggleAttribute('data-in-card', inCard);
+  }
   function cardAround(bar) {
     for (let a = bar.parentElement; a && !a.matches('main, aside, body, [data-testid="mainFeed"], [role="list"]'); a = a.parentElement) {
       if (drawsCard(a)) return true;
@@ -597,7 +604,7 @@
   // LinkedIn's feed list, the list spaces its items with a flex or grid gap,
   // and the 8px would come on top of that: a bigger hole under the line.
   function fitGap(bar, inShell = false) {
-    if (inShell || (bar.parentElement && bar.parentElement.closest('[data-lf-shell]'))) { if (!bar.hasAttribute('data-gap')) bar.toggleAttribute('data-gap', true); return; }
+    if (inShell) { if (!bar.hasAttribute('data-gap')) bar.toggleAttribute('data-gap', true); return; }
     let p = bar.parentElement;
     while (p && getComputedStyle(p).display === 'contents') p = p.parentElement;
     const cs = p && getComputedStyle(p);
@@ -631,12 +638,11 @@
       const t = bar.lfTarget;
       if (!t || !t.isConnected) bar.remove();
       else if (bar.lfItem && holdsOtherItem(t, bar.lfItem)) { const st = state.get(bar.lfItem); if (st) apply(bar.lfItem, st); } // something new loaded into it
-      else if (t.dataset.lfState === 'collapsed') {
-        // The card may have filled in or been laid out since: check its frame again.
-        const b = bars.get(bar.lfItem);
-        if (b && !b.shell) { setShell(b, shellFor(b, bar), ''); fitGap(bar, !!b.shell); }
+      else {
+        if (bar.nextSibling !== t && t.dataset.lfState && t.dataset.lfState !== 'removed') t.before(bar);
+        fitInCard(bar); // LinkedIn may have drawn its card since
+        fitGap(bar);
       }
-      else if (bar.nextSibling !== t && t.dataset.lfState && t.dataset.lfState !== 'removed') { t.before(bar); fitGap(bar); }
     }
     sweepGhosts();
   }
