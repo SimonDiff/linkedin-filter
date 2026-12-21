@@ -150,6 +150,7 @@ node --test tests/*.test.js
 ```sh
 npm install --no-save playwright && npx playwright install chromium
 node tests/e2e/run.js
+node tests/e2e/lazy-card.js   # an ad card LinkedIn lays out late, on a fresh profile
 ```
 
 **Packaging for the Chrome Web Store:** `./scripts/package.sh` builds `dist/difffilter-<version>.zip` with only the
