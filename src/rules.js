@@ -17,15 +17,16 @@
   // ones (𝗯𝗼𝗹𝗱 → bold: NFKC handles the "mathematical" letters), with
   // DiffStyle's underline/strikethrough marks dropped, and curly quotes
   // straightened.
-  function normalize(text) {
-    return String(text || '')
+  // keepCase: the same, without lowercasing (for case-sensitive rules).
+  function normalize(text, keepCase = false) {
+    const s = String(text || '')
       .normalize('NFKC')
       .normalize('NFD')
       .replace(/\p{M}/gu, '')
       .replace(/[‘’ʼ]/g, "'")
       .replace(/[“”]/g, '"')
-      .replace(/\s+/g, ' ')
-      .toLowerCase();
+      .replace(/\s+/g, ' ');
+    return keepCase ? s : s.toLowerCase();
   }
 
   const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -33,8 +34,8 @@
   // A regex that finds `term` as a whole word (or word prefix, with *).
   // "Word" edges are letters and digits in any script, so "ai" matches
   // "#ai" and "AI-powered" but not "said".
-  function termRegex(term) {
-    let t = normalize(term).trim().replace(/^"(.*)"$/, '$1').trim();
+  function termRegex(term, keepCase = false) {
+    let t = normalize(term, keepCase).trim().replace(/^"(.*)"$/, '$1').trim();
     const prefix = t.endsWith('*');
     const suffix = t.startsWith('*');
     t = t.replace(/^\*+|\*+$/g, '').trim();
@@ -57,16 +58,18 @@
   }
 
   // Parses a keyword rule into a matcher. Returns { ok, test(text), error }.
-  function parseKeyword(value) {
+  // opts.caseSensitive: "AI" doesn't match "ai" (accents still don't matter).
+  function parseKeyword(value, opts = {}) {
+    const cs = !!opts.caseSensitive;
     const src = String(value || '').trim();
     if (!src) return { ok: false, error: 'Empty rule', test: () => false };
 
     const re = src.match(/^\/(.+)\/([a-z]*)$/s);
     if (re) {
       try {
-        const flags = [...new Set((re[2] + 'iu').split(''))].filter((f) => 'imsu'.includes(f)).join('');
+        const flags = [...new Set((re[2] + (cs ? 'u' : 'iu')).split(''))].filter((f) => 'imsu'.includes(f)).join('');
         const rx = new RegExp(re[1], flags);
-        return { ok: true, highlight: [rx], test: (text) => rx.test(normalize(text)) || rx.test(String(text || '')) };
+        return { ok: true, highlight: [rx], test: (text) => rx.test(normalize(text, cs)) || rx.test(String(text || '')) };
       } catch (e) {
         return { ok: false, error: 'Invalid regular expression', test: () => false };
       }
@@ -79,7 +82,7 @@
       .map((c) => {
         const not = /^[-!]/.test(c);
         const body = not ? c.slice(1).trim() : c;
-        const alts = splitOutsideQuotes(body, '|').map(termRegex).filter(Boolean);
+        const alts = splitOutsideQuotes(body, '|').map((t) => termRegex(t, cs)).filter(Boolean);
         return { not, alts };
       })
       .filter((c) => c.alts.length);
@@ -93,7 +96,7 @@
       // What to bold when showing a matching example (the words that must be there).
       highlight: must.flatMap((c) => c.alts),
       test(text) {
-        const n = normalize(text);
+        const n = normalize(text, cs);
         const hit = (c) => c.alts.some((rx) => rx.test(n));
         return must.every(hit) && !mustNot.some(hit);
       },
@@ -153,7 +156,7 @@
     const out = [];
     for (const r of settings.keywords || []) {
       if (r.enabled === false) continue;
-      const m = parseKeyword(r.value);
+      const m = parseKeyword(r.value, { caseSensitive: r.caseSensitive });
       if (m.ok) out.push({ ...r, type: 'keyword', match: (item) => m.test(item.text) });
     }
     for (const r of settings.profiles || []) {

@@ -23,6 +23,7 @@
   const GREEN = '#01754f';
   const PINK = '#fd2ec0';
   const CHEVRON = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="#666" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>')}")`;
+  const CHEVRON_BLUE = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="#004182" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')}")`;
 
   const CSS = `
     :host { all: initial; }
@@ -126,6 +127,19 @@
     .btn.danger:hover { background: rgba(204,16,22,.08); }
     .btn:focus-visible, .close:focus-visible, .x:focus-visible { outline: 2px solid ${BLUE}; outline-offset: 1px; }
     .add .btn { height: 36px; border-radius: 18px; }
+    /* The keyword field, with "Posts and comments" inside it as a pill. */
+    .field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 36px; box-sizing: border-box; padding: 0 5px 0 0; border: 1px solid rgba(0,0,0,.6); border-radius: 4px; background: #fff; cursor: text; }
+    .field:focus-within { border-color: ${BLUE}; box-shadow: 0 0 0 1px ${BLUE}; }
+    .field input[type=text] { border: 0; height: 34px; background: transparent; }
+    .field input[type=text]:focus { box-shadow: none; }
+    select.in-field { flex: none; height: 26px; border: 0; border-radius: 13px; padding: 0 26px 0 10px; font-size: 12px; font-weight: 700; color: #004182; background: #e8f0f9 ${CHEVRON_BLUE} no-repeat right 8px center / 12px; }
+    select.in-field:hover { background-color: #d6e6f6; }
+    select.in-field:focus { box-shadow: 0 0 0 2px ${BLUE}; }
+    .below { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .below .ops { margin-bottom: 8px; }
+    .below .switch { margin-top: 7px; gap: 6px; }
+    .below .switch-text { font-size: 13px; }
+    .chip.cs { font-weight: 700; color: #004182; background: #e8f0f9; }
     .msg { font-size: 12px; margin: 0 0 8px; color: rgba(0,0,0,.6); }
     .msg.err { color: #cc1016; }
     .msg.ok { color: ${GREEN}; }
@@ -168,7 +182,7 @@
     .sample.hidden .txt b { color: rgba(0,0,0,.55); }
     /* Operator buttons under a rule field. */
     .ops { display: inline-flex; flex-wrap: wrap; margin: 0 0 8px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); background: #fff; overflow: hidden; }
-    .ops button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 8px;
+    .ops button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 9px 0 5px;
       font-size: 13px; font-weight: 600; color: rgba(0,0,0,.7); }
     .ops button + button { box-shadow: inset 1px 0 0 rgba(0,0,0,.12); }
     .ops button:hover { background: #eef3f8; color: ${BLUE}; }
@@ -219,7 +233,8 @@
     .stepper button:hover { background: #eef3f8; }
     .stepper button:focus-visible { outline: 2px solid ${BLUE}; outline-offset: -2px; }
     .stepper button:disabled { color: rgba(0,0,0,.25); cursor: default; background: none; }
-    .stepper input { width: 36px; border: 0; border-left: 1px solid rgba(0,0,0,.15); border-right: 1px solid rgba(0,0,0,.15); padding: 0; font: inherit; text-align: center; outline: none; }
+    .stepper input[type=text] { flex: none; height: 100%; box-sizing: border-box; border-radius: 0; line-height: normal; width: 36px; border: 0; border-left: 1px solid rgba(0,0,0,.15); border-right: 1px solid rgba(0,0,0,.15); padding: 0; font: inherit; text-align: center; outline: none; }
+    .stepper input[type=text]:focus { box-shadow: none; }
     .samples { display: grid; gap: 6px; }
     .sample { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 8px; border-radius: 6px; background: rgba(0,0,0,.03); }
     .sample .txt { flex: 1; min-width: 0; }
@@ -418,6 +433,7 @@
     let tab = opts.tab || 'content';
     let focusRule = opts.focusRule || null; // highlighted once, when opened from a profile's banner
     let syncNote = null;
+    let caseNext = false; // the "Case sensitive" switch under the keyword field
     let howOpen = null; // keeps the "how rules work" box open or shut across redraws
     const panel = h('div', { class: `panel${opts.onClose ? ' dialog' : ''}` });
     mount.append(h('style', {}, CSS), panel);
@@ -433,7 +449,7 @@
       const statRules = (stats && stats.rules) || {};
       if (!list.length) return h('p', { class: 'empty' }, kind === 'keyword' ? 'No keywords yet. Add one above.' : 'No people or pages yet. Paste an address above.');
       return h('ul', { class: 'rules' }, list.map((r) => {
-        const parsed = kind === 'keyword' ? R.parseKeyword(r.value) : R.parseProfile(r.value);
+        const parsed = kind === 'keyword' ? R.parseKeyword(r.value, { caseSensitive: r.caseSensitive }) : R.parseProfile(r.value);
         const n = statRules[r.id] ? statRules[r.id].n : 0;
         const isPage = parsed.key && !parsed.key.startsWith('in/');
         const label = kind === 'profile' && parsed.key
@@ -445,6 +461,7 @@
           h('span', { class: 'chip' }, kind === 'profile'
             ? [matchLabel(r.match), r.scope && r.scope !== 'all' ? ` · ${scopeLabel(r.scope).toLowerCase()}` : '']
             : scopeLabel(r.scope)),
+          r.caseSensitive ? h('span', { class: 'chip cs', title: 'Case sensitive' }, 'Aa') : null,
           settings.trackStats ? h('span', { class: 'n', title: 'Items hidden by this rule' }, `${n} hidden`) : null,
           toggle(r.enabled !== false, (on) => save((s) => { s[listKey].find((x) => x.id === r.id).enabled = on; }), `Turn ${r.value} on or off`, true),
           h('button', {
@@ -459,7 +476,7 @@
       const input = h('input', { type: 'text', placeholder, 'aria-label': placeholder, spellcheck: 'false' });
       const scope = kind === 'profile'
         ? h('select', { 'aria-label': 'What to hide' }, MATCHES.map(([k, l]) => h('option', { value: k }, l)))
-        : h('select', { 'aria-label': 'Where' }, SCOPES.map(([k, l]) => h('option', { value: k }, l)));
+        : h('select', { class: 'in-field', 'aria-label': 'Where' }, SCOPES.map(([k, l]) => h('option', { value: k }, l)));
       const note = h('div', { class: 'msg preview' });
       // Live check while typing: what it will hide, or what's wrong.
       const check = (strict) => {
@@ -482,13 +499,22 @@
         const value = input.value.trim();
         const rule = kind === 'profile'
           ? { id: store.newId(), value, scope: 'all', match: scope.value, enabled: true }
-          : { id: store.newId(), value, scope: scope.value, enabled: true };
+          : { id: store.newId(), value, scope: scope.value, enabled: true, ...(caseNext ? { caseSensitive: true } : {}) };
         save((s) => { s[listKey] = [...s[listKey], rule]; });
       };
       input.addEventListener('input', () => check(false));
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-      return [h('div', { class: 'add' }, input, scope, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')),
-        kind === 'keyword' ? opButtons(input) : null, note];
+      if (kind !== 'keyword') return [h('div', { class: 'add' }, input, scope, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')), note];
+      // Keywords: where it applies sits inside the field; the helpers and
+      // "Case sensitive" share the row below.
+      return [
+        h('div', { class: 'add' },
+          h('label', { class: 'field' }, input, scope),
+          h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')),
+        h('div', { class: 'below' },
+          opButtons(input),
+          toggle(caseNext, (on) => { caseNext = on; }, 'Match upper and lower case exactly', true, 'Case sensitive')),
+        note];
     }
 
     function howRulesWork() {

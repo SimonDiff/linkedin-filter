@@ -161,3 +161,18 @@ test('people rules: by them, mentioning them, or both', () => {
   assert.ok(R.evaluate(item(['in/jane-doe'], []), rule('both')));
   assert.ok(R.evaluate(item([], ['in/jane-doe']), rule('both')));
 });
+
+test('case-sensitive keyword rules', () => {
+  const cs = (rule, text) => R.parseKeyword(rule, { caseSensitive: true }).test(text);
+  assert.ok(cs('AI', 'We use AI daily'));
+  assert.ok(!cs('AI', 'we use ai daily'));
+  assert.ok(kw('AI', 'we use ai daily'), 'still any case by default');
+  assert.ok(cs('Café', 'Le Cafe is open'), 'accents still don’t matter');
+  assert.ok(!cs('Apple + hiring', 'apple is hiring'));
+  assert.ok(cs('/\\bGPT-\\d/', 'GPT-5 is here'));
+  assert.ok(!cs('/\\bGPT-\\d/', 'gpt-5 is here'));
+  const rules = R.compile({ keywords: [{ id: 'k', value: 'AI', scope: 'all', caseSensitive: true }] });
+  assert.equal(rules.length, 1);
+  assert.ok(rules[0].match({ text: 'AI is here' }));
+  assert.ok(!rules[0].match({ text: 'said ai' }));
+});
