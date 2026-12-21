@@ -144,8 +144,7 @@
     .composer-line { display: flex; align-items: center; gap: 8px; padding-right: 8px; }
     .composer input[type=text] { flex: 1; min-width: 0; box-sizing: border-box; height: 44px; border: 0; border-radius: 0; padding: 0 12px; background: transparent; }
     .composer input[type=text]:focus { box-shadow: none; }
-    .composer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 8px 8px 8px; }
-    .composer-foot .btn { height: 30px; border-radius: 15px; padding: 0 16px; }
+    .composer-line .btn { flex: none; height: 30px; border-radius: 15px; padding: 0 16px; }
     .chip.cs { font-weight: 700; color: #004182; background: #e8f0f9; }
     .msg { font-size: 12px; margin: 0 0 8px; color: rgba(0,0,0,.6); }
     .msg.err { color: #cc1016; }
@@ -515,12 +514,11 @@
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
       if (kind !== 'keyword') return [h('div', { class: 'add' }, input, scope, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')), note];
       // Keywords: one box, like a small editor. Helpers and "Case sensitive"
-      // on top, the text with where it applies on its right, then Add.
+      // on top; below, the text, where it applies, and Add on one line.
       const box = h('div', { class: 'composer' },
         opButtons(input, toggle(caseNext, (on) => { caseNext = on; }, 'Match upper and lower case exactly', true, 'Case sensitive')),
-        h('div', { class: 'composer-line' }, input, scope),
-        h('div', { class: 'composer-foot' }, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')));
-      box.addEventListener('mousedown', (e) => { if (e.target === box || e.target.classList.contains('composer-foot') || e.target.classList.contains('composer-line')) { e.preventDefault(); input.focus(); } });
+        h('div', { class: 'composer-line' }, input, scope, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')));
+      box.addEventListener('mousedown', (e) => { if (e.target === box || e.target.classList.contains('composer-line')) { e.preventDefault(); input.focus(); } });
       return [box, note];
     }
 

@@ -186,8 +186,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   if (shots) await page.screenshot({ path: path.join(shots, 'settings-tabs.png') });
   await page.$eval('#lf-settings', (h) => h.shadowRoot.querySelector('#tab-content').click());
   // Keyword composer: helpers and "Case sensitive" on top inside the box,
-  // the text with where on its right, then Add; the case setting is saved on the rule.
-  assert.equal(await page.$eval('#lf-settings', (h) => !!h.shadowRoot.querySelector('.composer > .ops + .composer-line > input + select.in-field') && !!h.shadowRoot.querySelector('.composer > .composer-line + .composer-foot > .btn.primary') && !!h.shadowRoot.querySelector('.composer > .ops .ops-end .switch input[aria-label="Case sensitive"]')), true, 'keyword field layout');
+  // then the text, where, and Add on one line; the case setting is saved on the rule.
+  assert.equal(await page.$eval('#lf-settings', (h) => !!h.shadowRoot.querySelector('.composer > .ops + .composer-line > input + select.in-field + .btn.primary') && !!h.shadowRoot.querySelector('.composer > .ops .ops-end .switch input[aria-label="Case sensitive"]')), true, 'keyword field layout');
   await page.$eval('#lf-settings', (h) => { const r = h.shadowRoot; r.querySelector('.ops-end .switch input').click(); const i = r.querySelector('.composer-line > input'); i.value = 'NFT'; i.dispatchEvent(new Event('input')); r.querySelector('.composer .btn.primary').click(); });
   await page.waitForTimeout(300);
   const nft = (await worker.evaluate(() => LF.store.load())).keywords.find((k) => k.value === 'NFT');
