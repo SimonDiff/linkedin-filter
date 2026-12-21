@@ -25,6 +25,8 @@
   .pcard::before { content: ""; position: absolute; inset: 0; background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(140,140,140,.2); z-index: -1; }
   .pcard .pfoot { height: 8px; }
   /* LinkedIn's real feed card (from a DevTools dump, Dec 2026). */
+  [data-testid="mainFeed"] { display: flex; flex-direction: column; gap: 8px; }
+  [data-testid="mainFeed"] .card, [data-testid="mainFeed"] .lcard { margin-bottom: 0; }
   .lcard { display: flex; flex-direction: column; background: #fff; border: 1px solid rgba(140,140,140,.2); border-radius: 8px; margin-bottom: 8px; }
   .lcard > .pad { padding: 12px 16px; }
   .card { background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(140,140,140,.2); padding: 12px 16px; margin-bottom: 8px; }

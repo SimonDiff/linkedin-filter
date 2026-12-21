@@ -80,6 +80,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await check('#p-ad4', 'collapsed', /it’s an ad/);
   assert.equal(await page.$eval('#card-ad4', (c) => !!c.closest('[data-lf-state="collapsed"]')), true, 'real LinkedIn ad card is hidden whole');
   assert.equal(await page.$eval('#card-ad4', (c) => !!c.querySelector('.lf-bar')), false, 'bar is outside the real ad card');
+  // LinkedIn spaces the feed with a flex gap: the line gets the same 8px
+  // above and below as any post, not 8px plus its own margin.
+  const gaps = await page.evaluate(() => {
+    const bar = document.getElementById('p-ad4').closest('[data-lf-state]').previousElementSibling;
+    const vis = (n) => { for (; n; n = n.nextElementSibling) { const r = n.getBoundingClientRect(); if (r.height) return r; const d = [...n.querySelectorAll('*')].find((x) => x.getBoundingClientRect().height); if (d) return d.getBoundingClientRect(); } return null; };
+    const b = bar.shadowRoot.querySelector('.bar').getBoundingClientRect(), next = vis(bar.nextElementSibling); // the drawn line, not its host
+    let prev = bar.previousElementSibling, pr = null;
+    for (; prev && !pr; prev = prev.previousElementSibling) { const r = prev.getBoundingClientRect(); if (r.height) pr = r; else { const d = [...prev.querySelectorAll('*')].reverse().find((x) => x.getBoundingClientRect().height && !x.closest('[data-lf-state="collapsed"]')); if (d) pr = d.closest('.card, .lcard, .lf-bar')?.getBoundingClientRect() || d.getBoundingClientRect(); } }
+    return [Math.round(b.top - pr.bottom), Math.round(next.top - b.bottom)];
+  });
+  assert.deepEqual(gaps, [8, 8], `gaps above and below the line: ${gaps}`);
   assert.equal(await page.$eval('#card-ad2', (c) => !!c.closest('[data-lf-state]')), true, 'the ad card goes too, no second outline');
   await check('#p-it2', 'collapsed', /mentions “crypto”/);
   assert.equal(await page.isVisible('#c-it2'), false, 'comments in the card are hidden');

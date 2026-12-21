@@ -358,6 +358,7 @@
       background: var(--color-background-container, #fff);
       box-shadow: 0 0 0 1px var(--color-border-faint, rgba(140,140,140,.2));
     }
+    :host([data-gap]) .bar { margin-bottom: 0; }
     .bar.revealed { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
     .bar.comment { font-size: 12px; padding: 6px 0 6px 4px; }
     .icon { display: inline-flex; flex: none; opacity: .8; }
@@ -528,6 +529,18 @@
     sr.querySelector('.bar').classList.toggle('revealed', !!st.revealed && st.kind !== 'comment');
     slot.dataset.lfState = st.revealed ? 'revealed' : 'collapsed';
     if (!st.revealed) absorb(el, b, 'collapsed');
+    fitGap(b.bar);
+  }
+
+  // Our line keeps 8px under it, like a card. But where it sits right in
+  // LinkedIn's feed list, the list spaces its items with a flex or grid gap,
+  // and the 8px would come on top of that: a bigger hole under the line.
+  function fitGap(bar) {
+    let p = bar.parentElement;
+    while (p && getComputedStyle(p).display === 'contents') p = p.parentElement;
+    const cs = p && getComputedStyle(p);
+    const gap = !!cs && /flex|grid/.test(cs.display) && parseFloat(cs.rowGap) > 0;
+    if (gap !== bar.hasAttribute('data-gap')) bar.toggleAttribute('data-gap', gap);
   }
 
   // Measured on the page, once the item is hidden: while the box around it
@@ -556,7 +569,7 @@
       const t = bar.lfTarget;
       if (!t || !t.isConnected) bar.remove();
       else if (bar.lfItem && holdsOtherItem(t, bar.lfItem)) { const st = state.get(bar.lfItem); if (st) apply(bar.lfItem, st); } // something new loaded into it
-      else if (bar.nextSibling !== t && t.dataset.lfState && t.dataset.lfState !== 'removed') t.before(bar);
+      else if (bar.nextSibling !== t && t.dataset.lfState && t.dataset.lfState !== 'removed') { t.before(bar); fitGap(bar); }
     }
     sweepGhosts();
   }
