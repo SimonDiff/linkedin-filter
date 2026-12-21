@@ -255,9 +255,20 @@
     return here.rules;
   }
 
+  // A card from LinkedIn itself, not a post: nobody wrote it (no author
+  // link), and its picture is one of LinkedIn's promo images or every link
+  // just goes back to the feed.
+  function isOffer(el) {
+    if (el.querySelector(CONFIG.authorLink)) return false;
+    if (el.querySelector(CONFIG.offerImage)) return true;
+    const links = [...el.querySelectorAll('a[href]')];
+    return links.length > 0 && links.every((a) => { try { return new URL(a.href, location.href).pathname.replace(/\/$/, '') === '/feed'; } catch { return false; } });
+  }
+
   function judgePost(el) {
     const p = settings.panels;
     if (p.promoted && hasLabel(el, CONFIG.promotedLabel, POST_EXCLUDE)) return { ruleId: 'panel:promoted', label: 'promoted post', reason: 'it’s an ad', text: ownText(el, POST_EXCLUDE) };
+    if (p.offers && isOffer(el)) return { ruleId: 'panel:offers', label: 'LinkedIn offer', reason: 'LinkedIn’s own offer', text: ownText(el, POST_EXCLUDE) };
     if (p.suggested && hasLabel(el, CONFIG.suggestedLabel, POST_EXCLUDE)) return { ruleId: 'panel:suggested', label: 'suggested post', reason: 'suggested by LinkedIn', text: ownText(el, POST_EXCLUDE) };
     const item = readItem(el, 'post', POST_EXCLUDE);
     return judged(R.evaluate(item, rulesHere()), item);

@@ -308,6 +308,7 @@
     ['games', 'Puzzle games', 'The games box in the right column.'],
     ['railAds', 'Ad boxes', 'Ads in the right column.'],
     ['promoted', 'Promoted posts', 'Ads in the feed, marked “Promoted”.'],
+    ['offers', 'LinkedIn’s own offers', 'Cards like “Free LinkedIn Ads consultation” or “Try Premium”.'],
     ['suggested', 'Suggested posts', 'Posts from outside your network.'],
     ['follow', 'Add to your feed', 'Who-to-follow suggestions.'],
     ['news', 'LinkedIn News', 'The news box in the right column.'],

@@ -12,7 +12,7 @@
   const DEFAULTS = {
     enabled: true,
     mode: 'collapse', // 'collapse' = one line with a Show button; 'remove' = gone
-    panels: { games: true, railAds: true, promoted: true, suggested: false, follow: false, news: false },
+    panels: { games: true, railAds: true, promoted: true, offers: true, suggested: false, follow: false, news: false },
     avatars: { people: false, logos: false },
     badges: { premium: false, creator: false, influencer: false, icons: false },
     language: { mode: 'off', langs: [] }, // mode: 'off' | 'only' (show only these) | 'hide' (hide these)

@@ -24,7 +24,7 @@ DiffFilter is an independent project, not affiliated with or endorsed by LinkedI
 - **AI images:** images LinkedIn marks with the **CR** (Content Credentials) badge can turn into a grey
   "AI-generated image hidden" box (click to see it), or hide their whole post.
 - **Emojis:** hide posts and comments with any emoji, or with more than a number you choose.
-- **Ads and boxes:** LinkedIn puzzle games, ad boxes, promoted posts, and optionally suggested posts,
+- **Ads and boxes:** LinkedIn puzzle games, ad boxes, promoted posts, LinkedIn's own offers ("Free LinkedIn Ads consultation"), and optionally suggested posts,
   "Add to your feed" and LinkedIn News.
 - **Collapse or remove:** by default a hidden item shrinks to one line, like *Post hidden · mentions “crypto”*
   or *Comment hidden · by Simon Diff*, with a **Show** button. Or turn on **Remove completely** and it's simply gone.
