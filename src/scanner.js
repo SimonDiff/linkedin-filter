@@ -28,6 +28,7 @@
 
   const CSS = `
     [data-lf-state="collapsed"], [data-lf-state="removed"], [data-lf-ghost] { display: none !important; }
+    [data-lf-shell] { background: transparent !important; border-color: transparent !important; border-width: 0 !important; box-shadow: none !important; outline: none !important; }
     .lf-bar { display: block; }
     ${prefixed('html[data-lf-avatars~="people"]', CONFIG.avatarImage)} { content: ${SILHOUETTE} !important; }
     ${prefixed('html[data-lf-avatars~="logos"]', CONFIG.logoImage)} { content: ${LOGO} !important; }
@@ -267,9 +268,9 @@
 
   function judgePost(el) {
     const p = settings.panels;
-    if (p.promoted && hasLabel(el, CONFIG.promotedLabel, POST_EXCLUDE)) return { ruleId: 'panel:promoted', label: 'promoted post', reason: 'it’s an ad', text: ownText(el, POST_EXCLUDE) };
-    if (p.offers && isOffer(el)) return { ruleId: 'panel:offers', label: 'LinkedIn offer', reason: 'LinkedIn’s own offer', text: ownText(el, POST_EXCLUDE) };
-    if (p.suggested && hasLabel(el, CONFIG.suggestedLabel, POST_EXCLUDE)) return { ruleId: 'panel:suggested', label: 'suggested post', reason: 'suggested by LinkedIn', text: ownText(el, POST_EXCLUDE) };
+    if (p.promoted && hasLabel(el, CONFIG.promotedLabel, POST_EXCLUDE)) return { ruleId: 'panel:promoted', label: 'promoted post', title: 'Ad', reason: 'it’s an ad', text: ownText(el, POST_EXCLUDE) };
+    if (p.offers && isOffer(el)) return { ruleId: 'panel:offers', label: 'LinkedIn offer', title: 'LinkedIn offer', reason: 'LinkedIn’s own offer', text: ownText(el, POST_EXCLUDE) };
+    if (p.suggested && hasLabel(el, CONFIG.suggestedLabel, POST_EXCLUDE)) return { ruleId: 'panel:suggested', label: 'suggested post', title: 'Suggested post', reason: 'suggested by LinkedIn', text: ownText(el, POST_EXCLUDE) };
     const item = readItem(el, 'post', POST_EXCLUDE);
     return judged(R.evaluate(item, rulesHere()), item);
   }
@@ -370,6 +371,7 @@
       box-shadow: 0 0 0 1px var(--color-border-faint, rgba(140,140,140,.2));
     }
     :host([data-gap]) .bar { margin-bottom: 0; }
+    :host([data-in-card]) .bar.revealed { margin: 0; box-shadow: none; border-radius: 0; background: transparent; border-bottom: 1px solid var(--color-border-faint, rgba(140,140,140,.2)); }
     .bar.revealed { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
     .bar.comment { font-size: 12px; padding: 6px 0 6px 4px; }
     .icon { display: inline-flex; flex: none; opacity: .8; }
@@ -414,7 +416,11 @@
   // Never past the feed itself. (Not [componentkey*="MAIN_FEED"]: on LinkedIn the
   // post's own card and its wrapper carry that key too, so it stopped us
   // right at the card and left its border round our line.)
-  const STOP = 'main, aside, body, [data-testid="mainFeed"], [role="list"]';
+  // Nor past the feed's own list item: LinkedIn's lazy list keeps track of
+  // its items (and loads more) through them, and hiding one, or putting our
+  // line between them, stopped the feed loading after a hidden post. The
+  // card frame is made invisible instead (see shellFor).
+  const STOP = 'main, aside, body, [data-testid="mainFeed"], [role="list"], [role="listitem"], [data-lazy-mount-id]';
   // A post's comments sometimes sit next to it in the card rather than inside
   // it. Hiding the post hides them too, so the card goes up to the post's
   // own box plus its comment section (never another post).
@@ -496,6 +502,7 @@
     if (b) {
       b.bar.remove();
       delete b.slot.dataset.lfState;
+      setShell(b, null);
       bars.delete(el);
     }
     delete el.dataset.lfState;
@@ -509,12 +516,13 @@
     let slot = slotFor(el, st.kind); // again each time: comments can load after the post
     // Keep a box found by measuring (below) while it still holds just this item.
     if (b && b.lifted && b.lifted.isConnected && b.lifted.contains(slot) && !holdsOtherItem(b.lifted, el, slot)) slot = b.lifted;
-    if (b && b.slot !== slot) { delete b.slot.dataset.lfState; b.bar.remove(); b = null; }
+    if (b && b.slot !== slot) { delete b.slot.dataset.lfState; b.bar.remove(); setShell(b, null); b = null; }
     if (!b) { b = { bar: makeBar(el, st.kind), slot }; bars.set(el, b); }
     if (settings.mode === 'remove') {
       b.bar.remove();
       slot.dataset.lfState = 'removed';
       absorb(el, b, 'removed');
+      setShell(b, shellFor(b, slot), 'empty');
       return;
     }
     const bar = b.bar;
@@ -527,8 +535,10 @@
     const text = sr.querySelector('.text');
     text.textContent = '';
     const strong = document.createElement('b');
-    if (st.kind === 'panel') {
-      strong.textContent = st.revealed ? `Showing ${st.hit.title.toLowerCase()}` : `${st.hit.title} hidden`;
+    // LinkedIn's own things say just what they are: "Ad hidden".
+    if (st.kind === 'panel' || st.hit.title) {
+      const t = st.hit.title;
+      strong.textContent = st.revealed ? `Showing ${/^LinkedIn/.test(t) ? t : t[0].toLowerCase() + t.slice(1)}` : `${t} hidden`;
       text.append(strong);
     } else {
       const noun = st.kind === 'comment' ? 'comment' : 'post';
@@ -540,13 +550,42 @@
     sr.querySelector('.bar').classList.toggle('revealed', !!st.revealed && st.kind !== 'comment');
     slot.dataset.lfState = st.revealed ? 'revealed' : 'collapsed';
     if (!st.revealed) absorb(el, b, 'collapsed');
-    fitGap(b.bar);
+    setShell(b, st.revealed ? null : shellFor(b, b.bar), '');
+    fitGap(b.bar, !!b.shell);
+    // Shown again inside LinkedIn's card: our line becomes the card's header.
+    const inCard = !!st.revealed && cardAround(b.bar);
+    if (inCard !== b.bar.hasAttribute('data-in-card')) b.bar.toggleAttribute('data-in-card', inCard);
+  }
+
+  // The card LinkedIn draws round the item, when it now shows nothing but our
+  // line (or nothing at all): its frame is made invisible, so our line is the
+  // only card there, without hiding the card itself.
+  function shellFor(b, from) {
+    const own = b.bar.isConnected ? b.bar.getBoundingClientRect().height : 0;
+    for (let a = from.parentElement; a && !a.matches('main, aside, body, [data-testid="mainFeed"], [role="list"]'); a = a.parentElement) {
+      if (drawsCard(a)) return a.getBoundingClientRect().height - (a.contains(b.bar) ? own : 0) <= SLACK ? a : null;
+      if (a.matches(STOP)) return null;
+    }
+    return null;
+  }
+  function cardAround(bar) {
+    for (let a = bar.parentElement; a && !a.matches('main, aside, body, [data-testid="mainFeed"], [role="list"]'); a = a.parentElement) {
+      if (drawsCard(a)) return true;
+      if (a.matches(STOP)) return false;
+    }
+    return false;
+  }
+  function setShell(b, card, kind = '') {
+    if (b.shell && b.shell !== card) delete b.shell.dataset.lfShell;
+    b.shell = card || null;
+    if (card && card.dataset.lfShell !== kind) card.dataset.lfShell = kind;
   }
 
   // Our line keeps 8px under it, like a card. But where it sits right in
   // LinkedIn's feed list, the list spaces its items with a flex or grid gap,
   // and the 8px would come on top of that: a bigger hole under the line.
-  function fitGap(bar) {
+  function fitGap(bar, inShell = false) {
+    if (inShell || (bar.parentElement && bar.parentElement.closest('[data-lf-shell]'))) { if (!bar.hasAttribute('data-gap')) bar.toggleAttribute('data-gap', true); return; }
     let p = bar.parentElement;
     while (p && getComputedStyle(p).display === 'contents') p = p.parentElement;
     const cs = p && getComputedStyle(p);
