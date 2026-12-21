@@ -136,14 +136,15 @@
     .composer { margin: 4px 0 6px; border: 1px solid rgba(0,0,0,.6); border-radius: 8px; background: #fff; overflow: hidden; cursor: text; }
     .composer:focus-within { border-color: ${BLUE}; box-shadow: 0 0 0 1px ${BLUE}; }
     .composer .ops { display: flex; flex-wrap: nowrap; margin: 0; border-radius: 0; box-shadow: inset 0 -1px 0 rgba(0,0,0,.12); background: #f9fafb; overflow-x: auto; scrollbar-width: none; cursor: default; }
-    .composer .ops button { flex: none; white-space: nowrap; gap: 4px; padding: 0 8px 0 5px; font-size: 12.5px; }
+    .composer .ops button { flex: 1 0 auto; justify-content: center; white-space: nowrap; gap: 4px; padding: 0 8px; font-size: 12.5px; }
     .composer .ops code { min-width: 16px; height: 16px; }
-    .ops-end { flex: none; display: inline-flex; align-items: center; padding: 0 10px; box-shadow: inset 1px 0 0 rgba(0,0,0,.12); }
+    .ops-end { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; box-shadow: inset 1px 0 0 rgba(0,0,0,.12); }
     .ops-end .switch { gap: 6px; }
     .ops-end .switch-text { font-size: 12.5px; color: rgba(0,0,0,.7); white-space: nowrap; }
-    .composer input[type=text] { display: block; width: 100%; box-sizing: border-box; height: 44px; border: 0; border-radius: 0; padding: 0 12px; background: transparent; }
+    .composer-line { display: flex; align-items: center; gap: 8px; padding-right: 8px; }
+    .composer input[type=text] { flex: 1; min-width: 0; box-sizing: border-box; height: 44px; border: 0; border-radius: 0; padding: 0 12px; background: transparent; }
     .composer input[type=text]:focus { box-shadow: none; }
-    .composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 8px 8px; }
+    .composer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 8px 8px 8px; }
     .composer-foot .btn { height: 30px; border-radius: 15px; padding: 0 16px; }
     .chip.cs { font-weight: 700; color: #004182; background: #e8f0f9; }
     .msg { font-size: 12px; margin: 0 0 8px; color: rgba(0,0,0,.6); }
@@ -514,12 +515,12 @@
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
       if (kind !== 'keyword') return [h('div', { class: 'add' }, input, scope, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')), note];
       // Keywords: one box, like a small editor. Helpers and "Case sensitive"
-      // on top, the text below, then where it applies and Add at the bottom.
+      // on top, the text with where it applies on its right, then Add.
       const box = h('div', { class: 'composer' },
         opButtons(input, toggle(caseNext, (on) => { caseNext = on; }, 'Match upper and lower case exactly', true, 'Case sensitive')),
-        input,
-        h('div', { class: 'composer-foot' }, scope, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')));
-      box.addEventListener('mousedown', (e) => { if (e.target === box || e.target.classList.contains('composer-foot')) { e.preventDefault(); input.focus(); } });
+        h('div', { class: 'composer-line' }, input, scope),
+        h('div', { class: 'composer-foot' }, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')));
+      box.addEventListener('mousedown', (e) => { if (e.target === box || e.target.classList.contains('composer-foot') || e.target.classList.contains('composer-line')) { e.preventDefault(); input.focus(); } });
       return [box, note];
     }
 
