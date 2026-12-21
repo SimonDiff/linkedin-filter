@@ -135,10 +135,12 @@
     select.in-field { flex: none; height: 26px; border: 0; border-radius: 13px; padding: 0 26px 0 10px; font-size: 12px; font-weight: 700; color: #004182; background: #e8f0f9 ${CHEVRON_BLUE} no-repeat right 8px center / 12px; }
     select.in-field:hover { background-color: #d6e6f6; }
     select.in-field:focus { box-shadow: 0 0 0 2px ${BLUE}; }
-    .below { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-    .below .ops { margin-bottom: 8px; }
-    .below .switch { margin-top: 7px; gap: 6px; }
-    .below .switch-text { font-size: 13px; }
+    .ops.wide { display: flex; flex-wrap: nowrap; }
+    .ops.wide button { flex: none; white-space: nowrap; gap: 4px; padding: 0 8px 0 5px; font-size: 12.5px; }
+    .ops.wide code { min-width: 16px; height: 16px; }
+    .ops-end { margin-left: auto; flex: none; display: inline-flex; align-items: center; padding: 0 8px 0 10px; box-shadow: inset 1px 0 0 rgba(0,0,0,.12); }
+    .ops-end .switch { gap: 6px; }
+    .ops-end .switch-text { font-size: 12.5px; color: rgba(0,0,0,.7); }
     .chip.cs { font-weight: 700; color: #004182; background: #e8f0f9; }
     .msg { font-size: 12px; margin: 0 0 8px; color: rgba(0,0,0,.6); }
     .msg.err { color: #cc1016; }
@@ -395,9 +397,11 @@
     input.dispatchEvent(new Event('input'));
   }
 
-  function opButtons(input) {
-    return h('div', { class: 'ops', role: 'toolbar', 'aria-label': 'Rule helpers' }, OPS.map(([id, sym, label]) =>
-      h('button', { type: 'button', title: label, onmousedown: (e) => e.preventDefault(), onclick: () => applyOp(input, id) }, h('code', {}, sym), label)));
+  // The helper buttons, in one toolbar; `end` (optional) sits at its right end.
+  function opButtons(input, end) {
+    return h('div', { class: `ops${end ? ' wide' : ''}`, role: 'toolbar', 'aria-label': 'Rule helpers' }, OPS.map(([id, sym, label]) =>
+      h('button', { type: 'button', title: label, onmousedown: (e) => e.preventDefault(), onclick: () => applyOp(input, id) }, h('code', {}, sym), label)),
+      end ? h('span', { class: 'ops-end' }, end) : null);
   }
 
   function download(name, data) {
@@ -511,9 +515,7 @@
         h('div', { class: 'add' },
           h('label', { class: 'field' }, input, scope),
           h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')),
-        h('div', { class: 'below' },
-          opButtons(input),
-          toggle(caseNext, (on) => { caseNext = on; }, 'Match upper and lower case exactly', true, 'Case sensitive')),
+        opButtons(input, toggle(caseNext, (on) => { caseNext = on; }, 'Match upper and lower case exactly', true, 'Case sensitive')),
         note];
     }
 
