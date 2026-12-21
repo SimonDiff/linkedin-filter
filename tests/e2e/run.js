@@ -43,7 +43,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // First, before anything scrolls or clicks: a card laid out lazily (far
   // down the page) must lose its frame too, as on the live site (v0.7.1 left
   // it there: card 53.6px = line + its 8px margin + the 1px border).
-  assert.equal(await page.$eval('#card-ad5', (c) => [c.dataset.lfShell, getComputedStyle(c).borderTopWidth].join()), ',0px', 'lazily laid-out card frame is invisible on first load');
+  assert.equal(await page.$eval('#card-ad5 > .lf-bar', (b) => b.hasAttribute('data-in-card')), true, 'lazily laid-out card: line uses the card as its frame on first load');
 
   const st = (sel) => page.$eval(sel, (el) => {
     const host = el.closest('[data-lf-state]');
@@ -84,19 +84,21 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await check('#p-ad4', 'collapsed', /^Ad hidden$/);
   await check('#p-offer', 'collapsed', /^LinkedIn offer hidden$/);
   await check('#p-ad5', 'collapsed', /^Ad hidden$/);
-  assert.equal(await page.$eval('#card-ad5', (c) => [c.dataset.lfShell, getComputedStyle(c).borderTopWidth].join()), ',0px', 'lazily laid-out card frame is invisible too');
-  assert.equal(await page.$eval('#card-offer', (c) => c.dataset.lfShell), '', 'offer card frame is invisible');
+  assert.equal(await page.$eval('#card-offer > .lf-bar', (b) => b.hasAttribute('data-in-card')), true, 'offer line uses the card as its frame');
   // LinkedIn's lazy list must stay as it is, or it stops loading posts: no
   // list item hidden, nothing of ours put between them. The card's frame is
   // made invisible instead, so ours is the only outline.
   assert.equal(await page.$eval('#card-ad4', (c) => !c.closest('[data-lf-state]') && c.querySelector(':scope > .lf-bar') !== null), true, 'line sits inside the real card, card itself not hidden');
-  assert.equal(await page.$eval('#card-ad4', (c) => [getComputedStyle(c).borderTopColor, getComputedStyle(c).backgroundColor].join()), 'rgba(0, 0, 0, 0),rgba(0, 0, 0, 0)', 'card frame is invisible');
+  // One frame only, LinkedIn's, the same hidden or shown: our line draws none.
+  const frame = () => page.$eval('#card-ad4', (c) => { const cs = getComputedStyle(c), l = getComputedStyle(c.querySelector(':scope > .lf-bar').shadowRoot.querySelector('.bar')); return { card: [cs.borderTopWidth, cs.borderRadius, cs.backgroundColor].join(' '), line: [l.boxShadow, l.borderRadius, l.marginBottom].join(' ') }; });
+  const hiddenFrame = await frame();
+  assert.deepEqual(hiddenFrame, { card: '1px 8px rgb(255, 255, 255)', line: 'none 0px 0px' }, `frame while hidden: ${JSON.stringify(hiddenFrame)}`);
   assert.equal(await page.$$eval('[data-lazy-mount-id]', (l) => l.filter((x) => x.closest('[data-lf-state]')).length), 0, 'no lazy list item hidden');
   assert.equal(await page.$$eval('[data-testid="mainFeed"] > .lf-bar + [data-lazy-mount-id]', (l) => l.length), 0, 'nothing of ours between the lazy list items');
   // LinkedIn spaces the feed with a flex gap: the line gets the same 8px
   // above and below as any post, not 8px plus its own margin.
   const gaps = await page.evaluate(() => {
-    const line = document.querySelector('#card-ad4 > .lf-bar').shadowRoot.querySelector('.bar').getBoundingClientRect(); // the drawn line, not its host
+    const line = document.getElementById('card-ad4').getBoundingClientRect(); // LinkedIn's card is the frame
     const boxOf = (n) => { const d = [n, ...n.querySelectorAll('*')].find((x) => getComputedStyle(x).display !== 'contents' && x.getBoundingClientRect().height); return d && d.getBoundingClientRect(); };
     const item = document.getElementById('card-ad4').closest('[data-lazy-mount-id]');
     let p = item.previousElementSibling, n = item.nextElementSibling;
@@ -114,6 +116,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     return { inCard: host.hasAttribute('data-in-card'), gap: Math.round(c.querySelector('#p-ad4 .pad').getBoundingClientRect().top - line.bottom), frame: getComputedStyle(c).borderTopWidth };
   });
   assert.deepEqual(shown, { inCard: true, gap: 0, frame: '1px' }, `shown ad: ${JSON.stringify(shown)}`);
+  assert.equal((await frame()).card, hiddenFrame.card, 'the card frame does not change on Show');
   await page.$eval('#card-ad4 > .lf-bar', (b) => b.shadowRoot.querySelector('.show').click());
   await page.waitForTimeout(200);
   assert.equal(await page.$eval('#card-ad2', (c) => !!c.closest('[data-lf-state]')), true, 'the ad card goes too, no second outline');

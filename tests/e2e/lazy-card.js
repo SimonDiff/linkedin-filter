@@ -1,7 +1,8 @@
 // End-to-end check for one case: only LinkedIn's own ads are hidden, and the
-// ad card sits far down the page, laid out lazily. Its frame must still go,
-// or it shows as a second outline round our line (seen on the live site with
-// v0.7.1: card 53.6px = line + its 8px margin + the card's 1px border).
+// ad card sits far down the page, laid out lazily. Our line must still take
+// the card as its frame (no outline, margin or radius of its own), or two
+// outlines show (seen on the live site with v0.7.1: card 53.6px = line + its
+// 8px margin + the card's 1px border).
 //   node tests/e2e/lazy-card.js
 const path = require('node:path');
 const fs = require('node:fs');
@@ -24,9 +25,9 @@ const MOCK = fs.readFileSync(path.join(__dirname, 'mock-feed.html'), 'utf8');
     const page = await ctx.newPage();
     await page.goto('https://www.linkedin.com/feed/');
     await page.waitForTimeout(1500);
-    const card = await page.$eval('#card-ad5', (c) => ({ shell: c.dataset.lfShell, border: getComputedStyle(c).borderTopWidth, line: !!c.querySelector(':scope > .lf-bar') }));
-    assert.deepEqual(card, { shell: '', border: '0px', line: true }, `lazily laid-out ad card: ${JSON.stringify(card)}`);
-    console.log('ok lazily laid-out ad card has no frame');
+    const card = await page.$eval('#card-ad5', (c) => { const l = getComputedStyle(c.querySelector(':scope > .lf-bar').shadowRoot.querySelector('.bar')); return { border: getComputedStyle(c).borderTopWidth, line: [l.boxShadow, l.marginBottom].join(' ') }; });
+    assert.deepEqual(card, { border: '1px', line: 'none 0px' }, `lazily laid-out ad card: ${JSON.stringify(card)}`);
+    console.log('ok lazily laid-out ad card has one frame');
   } finally {
     await ctx.close();
   }
