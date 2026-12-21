@@ -560,14 +560,26 @@
   // The card LinkedIn draws round the item, when it now shows nothing but our
   // line (or nothing at all): its frame is made invisible, so our line is the
   // only card there, without hiding the card itself.
+  // Decided by what's in the card, not by its height: LinkedIn lays out
+  // cards lazily, so a card far down the page can still report a made-up
+  // height when we first see it.
   function shellFor(b, from) {
-    const own = b.bar.isConnected ? b.bar.getBoundingClientRect().height : 0;
     for (let a = from.parentElement; a && !a.matches('main, aside, body, [data-testid="mainFeed"], [role="list"]'); a = a.parentElement) {
-      if (drawsCard(a)) return a.getBoundingClientRect().height - (a.contains(b.bar) ? own : 0) <= SLACK ? a : null;
+      if (drawsCard(a)) return onlyOurs(a, b) ? a : null;
       if (a.matches(STOP)) return null;
     }
     return null;
   }
+  // Everything in `card` beside our line and the hidden item shows nothing.
+  function onlyOurs(card, b) {
+    if (!card.contains(b.slot)) return false;
+    for (let n = b.slot; n !== card; n = n.parentElement) {
+      for (const c of n.parentElement.children) if (c !== n && c !== b.bar && !quiet(c)) return false;
+    }
+    return true;
+  }
+  const quiet = (c) => ignorable(c) || 'lfGhost' in c.dataset || getComputedStyle(c).display === 'none'
+    || (!c.textContent.trim() && !c.querySelector('img, video, iframe, canvas, svg, button, input, textarea, select'));
   function cardAround(bar) {
     for (let a = bar.parentElement; a && !a.matches('main, aside, body, [data-testid="mainFeed"], [role="list"]'); a = a.parentElement) {
       if (drawsCard(a)) return true;
@@ -619,6 +631,11 @@
       const t = bar.lfTarget;
       if (!t || !t.isConnected) bar.remove();
       else if (bar.lfItem && holdsOtherItem(t, bar.lfItem)) { const st = state.get(bar.lfItem); if (st) apply(bar.lfItem, st); } // something new loaded into it
+      else if (t.dataset.lfState === 'collapsed') {
+        // The card may have filled in or been laid out since: check its frame again.
+        const b = bars.get(bar.lfItem);
+        if (b && !b.shell) { setShell(b, shellFor(b, bar), ''); fitGap(bar, !!b.shell); }
+      }
       else if (bar.nextSibling !== t && t.dataset.lfState && t.dataset.lfState !== 'removed') { t.before(bar); fitGap(bar); }
     }
     sweepGhosts();

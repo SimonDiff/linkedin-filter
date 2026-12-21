@@ -27,6 +27,7 @@
   /* LinkedIn's real feed card (from a DevTools dump, Dec 2026). */
   [data-testid="mainFeed"] { display: flex; flex-direction: column; gap: 8px; }
   [data-testid="mainFeed"] .card, [data-testid="mainFeed"] .lcard { margin-bottom: 0; }
+  .lcard.lazy { content-visibility: auto; contain-intrinsic-size: 600px; }
   .lcard { display: flex; flex-direction: column; background: #fff; border: 1px solid rgba(140,140,140,.2); border-radius: 8px; margin-bottom: 8px; }
   .lcard > .pad { padding: 12px 16px; }
   .card { background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(140,140,140,.2); padding: 12px 16px; margin-bottom: 8px; }
@@ -151,7 +152,20 @@
         <div class="bar"><button>Like</button><button>Comment</button></div>
       </div></div></div>
 
-    </div>
+          <!-- The same ad far down, laid out lazily (LinkedIn reports a made-up height until it's on screen). -->
+<div data-lazy-mount-id="ad5" style="display:contents"><div data-display-contents="true" style="display:contents"><div style="display:grid">
+        <div id="expanded-ad5" componentkey="expandedAD5FeedType_MAIN_FEED_RELEVANCE">
+          <div role="listitem" class="lcard lazy" id="card-ad5" componentkey="update-card-focusAD5FeedType_MAIN_FEED_RELEVANCE">
+            <div data-display-contents="true" style="display:contents" id="p-ad5"><div class="pad">
+              <div class="actor"><a href="/company/gizmoco/"><p>GizmoCo</p></a><p class="muted">Promoted</p></div>
+              <p data-view-name="feed-commentary">Gizmos for everyone.</p></div></div>
+            <div class="ad5-frame"></div>
+            <div id="ct-ad5" componentkey="CommentToolsAD5FeedType_MAIN_FEED_RELEVANCE" style="display:none;margin:0 12px"><div data-display-contents="true"></div></div>
+            <div style="display:flex"></div>
+          </div></div></div></div></div>
+      <!-- LinkedIn's own offer card, as on the live site (Dec 2026 dump): no
+           author, a promo picture, links back to the feed, a Sign up button. -->
+      </div>
     <div class="older-feed">
       <div class="card" id="card-ad2" style="padding:0 0 5px"><div data-view-name="feed-full-update" id="p-ad2">
         <div class="actor"><a href="/company/widgetco/"><p>WidgetCo</p></a><p class="muted">Promoted</p></div>
