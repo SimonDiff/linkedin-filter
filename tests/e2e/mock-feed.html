@@ -24,6 +24,9 @@
   .pcard { position: relative; padding: 12px 16px 0; margin-bottom: 8px; }
   .pcard::before { content: ""; position: absolute; inset: 0; background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(140,140,140,.2); z-index: -1; }
   .pcard .pfoot { height: 8px; }
+  /* LinkedIn's real feed card (from a DevTools dump, Dec 2026). */
+  .lcard { display: flex; flex-direction: column; background: #fff; border: 1px solid rgba(140,140,140,.2); border-radius: 8px; margin-bottom: 8px; }
+  .lcard > .pad { padding: 12px 16px; }
   .card { background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(140,140,140,.2); padding: 12px 16px; margin-bottom: 8px; }
   .row { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; color: rgba(0,0,0,.6); }
   .row hr { flex: 1; border: 0; border-top: 1px solid rgba(0,0,0,.15); }
@@ -80,6 +83,19 @@
       </div></div></div>
       <div data-virtualized-item style="display:contents" id="ad-frame"><div class="card" style="padding:2px 0"></div></div>
 
+      <!-- An ad exactly as LinkedIn builds it: the post (display: contents) sits
+           inside the bordered card next to an empty frame, hidden comment
+           tools that hold their own empty post match, and an empty flex row. -->
+      <div data-lazy-mount-id="ad4" style="display:contents"><div data-display-contents="true" style="display:contents"><div style="display:grid">
+        <div id="expanded-ad4" componentkey="expandedAD4FeedType_MAIN_FEED_RELEVANCE">
+          <div role="listitem" class="lcard" id="card-ad4" componentkey="update-card-focusAD4FeedType_MAIN_FEED_RELEVANCE">
+            <div data-display-contents="true" style="display:contents" id="p-ad4"><div class="pad">
+              <div class="actor"><a href="/company/gadgetco/"><p>GadgetCo</p></a><p class="muted">Promoted</p></div>
+              <p data-view-name="feed-commentary">Gadgets for everyone.</p></div></div>
+            <div class="ad4-frame"></div>
+            <div id="ct-ad4" componentkey="CommentToolsAD4FeedType_MAIN_FEED_RELEVANCE" style="display:none;margin:0 12px"><div data-display-contents="true"></div></div>
+            <div style="display:flex"></div>
+          </div></div></div></div></div>
       <div data-virtualized-item style="display:contents"><div data-display-contents><div class="card" id="p-ok">
         <div class="actor"><a href="/in/friend/"><img alt="Friend" src="https://media.licdn.com/dms/image/v2/F/profile-displayphoto-shrink_100_100/w"></a>
           <div><a href="/in/friend/"><p>A Friend</p></a><p class="muted">Engineer</p></div></div>
