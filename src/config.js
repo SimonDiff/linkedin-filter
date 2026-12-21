@@ -72,6 +72,13 @@
     // Links that point at a person, company, showcase page or school.
     profileLinkSelector: 'a[href*="/in/"], a[href*="/company/"], a[href*="/showcase/"], a[href*="/school/"]',
 
+    // LinkedIn's own offers in the feed ("Free LinkedIn Ads consultation",
+    // "Try Premium"…): a feed card with no author, whose picture comes from
+    // LinkedIn's in-feed promo system ("galapagos") or whose links all go
+    // back to the feed. Seen on the live site, Dec 2026.
+    offerImage: 'img[src*="galapagos" i]',
+    authorLink: 'a[href*="/in/"], a[href*="/company/"], a[href*="/showcase/"], a[href*="/school/"], a[href*="/groups/"], a[href*="/newsletters/"], a[href*="/events/"], a[href*="/pulse/"]',
+
     // Small labels that mark a post as an ad or a suggestion. LinkedIn
     // translates them, so a few languages are listed. Matched against short
     // text leaves inside the post.

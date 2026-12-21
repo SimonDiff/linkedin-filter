@@ -25,6 +25,8 @@
   .pcard::before { content: ""; position: absolute; inset: 0; background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(140,140,140,.2); z-index: -1; }
   .pcard .pfoot { height: 8px; }
   /* LinkedIn's real feed card (from a DevTools dump, Dec 2026). */
+  [data-testid="mainFeed"] { display: flex; flex-direction: column; gap: 8px; }
+  [data-testid="mainFeed"] .card, [data-testid="mainFeed"] .lcard { margin-bottom: 0; }
   .lcard { display: flex; flex-direction: column; background: #fff; border: 1px solid rgba(140,140,140,.2); border-radius: 8px; margin-bottom: 8px; }
   .lcard > .pad { padding: 12px 16px; }
   .card { background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(140,140,140,.2); padding: 12px 16px; margin-bottom: 8px; }
@@ -95,6 +97,18 @@
             <div class="ad4-frame"></div>
             <div id="ct-ad4" componentkey="CommentToolsAD4FeedType_MAIN_FEED_RELEVANCE" style="display:none;margin:0 12px"><div data-display-contents="true"></div></div>
             <div style="display:flex"></div>
+          </div></div></div></div></div>
+      <!-- LinkedIn's own offer card, as on the live site (Dec 2026 dump): no
+           author, a promo picture, links back to the feed, a Sign up button. -->
+      <div data-lazy-mount-id="offer" style="display:contents"><div data-display-contents="true" style="display:contents"><div style="display:grid">
+        <div id="expanded-offer" componentkey="expandedOFFERFeedType_MAIN_FEED_RELEVANCE">
+          <div role="listitem" class="lcard" id="card-offer" componentkey="update-card-focusOFFERFeedType_MAIN_FEED_RELEVANCE">
+            <div data-display-contents="true" style="display:contents" id="p-offer"><div componentkey="OFFER" class="pad" style="display:flex;gap:12px">
+              <div><a href="https://www.linkedin.com/feed/"><p><b>Free LinkedIn Ads consultation</b></p></a>
+                <p class="muted">Simon, you're invited to a free consultation with our ads experts</p>
+                <a href="https://www.linkedin.com/feed/" tabindex="0"><button type="button">Sign up</button></a></div>
+              <img alt="Sign up" src="https://media.licdn.com/dms/image/v2/D4E14AQG/galapagos-inFeedBackground/x" width="64" height="64">
+              <button type="button" aria-label="View more options">…</button></div></div>
           </div></div></div></div></div>
       <div data-virtualized-item style="display:contents"><div data-display-contents><div class="card" id="p-ok">
         <div class="actor"><a href="/in/friend/"><img alt="Friend" src="https://media.licdn.com/dms/image/v2/F/profile-displayphoto-shrink_100_100/w"></a>
