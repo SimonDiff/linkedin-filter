@@ -399,7 +399,10 @@
   // that holds nothing else (often that wrapper draws the white card). The
   // collapsed line goes right before it, so it replaces the whole card
   // instead of sitting inside it as a box in a box.
-  const STOP = 'main, aside, body, [data-testid="mainFeed"], [componentkey*="MAIN_FEED"]';
+  // Never past the feed itself. (Not [componentkey*="MAIN_FEED"]: on LinkedIn the
+  // post's own card and its wrapper carry that key too, so it stopped us
+  // right at the card and left its border round our line.)
+  const STOP = 'main, aside, body, [data-testid="mainFeed"], [role="list"]';
   // A post's comments sometimes sit next to it in the card rather than inside
   // it. Hiding the post hides them too, so the card goes up to the post's
   // own box plus its comment section (never another post).
@@ -449,7 +452,12 @@
     return s;
   }
   const ITEM = `${POST},${COMMENT}`;
-  const holdsOtherItem = (a, el, s = el) => [...a.querySelectorAll(ITEM)].some((x) => !s.contains(x) && !x.contains(el));
+  // Another post or comment in `a`. Only one with words counts: LinkedIn keeps
+  // empty, hidden matches next to the post (its comment tools hold one), and
+  // those mustn't stop us from hiding the card. If one fills in later, the
+  // bar sweep notices and places the line again.
+  const realItem = (x) => !!x.textContent.trim();
+  const holdsOtherItem = (a, el, s = el) => [...a.querySelectorAll(ITEM)].some((x) => !s.contains(x) && !x.contains(el) && realItem(x));
   function showsNothing(c) {
     if (c.dataset.lfState || c.querySelector('[data-lf-state], [data-lf-kind]')) return false; // another hidden item: not ours to merge
     if ('lfGhost' in c.dataset) return true;
@@ -459,7 +467,7 @@
     return c.getBoundingClientRect().height < 24;
   }
 
-  const holdsOtherPost = (a, el) => [...a.querySelectorAll(POST)].some((x) => x !== el && !el.contains(x) && !x.contains(el));
+  const holdsOtherPost = (a, el) => [...a.querySelectorAll(POST)].some((x) => x !== el && !el.contains(x) && !x.contains(el) && realItem(x));
   function drawsCard(a) {
     const cs = getComputedStyle(a);
     if (cs.display === 'contents' || cs.display === 'none') return false;
@@ -486,12 +494,15 @@
     if (!st.hit || !settings.enabled) { clearItem(el); return; }
     el.dataset.lfKind = st.kind;
     let b = bars.get(el);
-    const slot = slotFor(el, st.kind); // again each time: comments can load after the post
+    let slot = slotFor(el, st.kind); // again each time: comments can load after the post
+    // Keep a box found by measuring (below) while it still holds just this item.
+    if (b && b.lifted && b.lifted.isConnected && b.lifted.contains(slot) && !holdsOtherItem(b.lifted, el, slot)) slot = b.lifted;
     if (b && b.slot !== slot) { delete b.slot.dataset.lfState; b.bar.remove(); b = null; }
     if (!b) { b = { bar: makeBar(el, st.kind), slot }; bars.set(el, b); }
     if (settings.mode === 'remove') {
       b.bar.remove();
       slot.dataset.lfState = 'removed';
+      absorb(el, b, 'removed');
       return;
     }
     const bar = b.bar;
@@ -516,6 +527,27 @@
     sr.querySelector('.show').textContent = st.revealed ? 'Hide again' : 'Show';
     sr.querySelector('.bar').classList.toggle('revealed', !!st.revealed && st.kind !== 'comment');
     slot.dataset.lfState = st.revealed ? 'revealed' : 'collapsed';
+    if (!st.revealed) absorb(el, b, 'collapsed');
+  }
+
+  // Measured on the page, once the item is hidden: while the box around it
+  // is no taller than our line (plus a few pixels of padding or a divider),
+  // it shows nothing but our line, so it's hidden too and the line goes in
+  // front of it. On LinkedIn the post's wrapper draws a 1px bottom border
+  // and holds a few empty, zero-height parts next to the post; without this
+  // that border stayed as a second line under ours.
+  const SLACK = 16;
+  function absorb(el, b, state) {
+    for (let i = 0; i < 6; i++) {
+      const p = b.slot.parentElement;
+      if (!p || p.matches(STOP) || holdsOtherItem(p, el, b.slot)) return;
+      const inside = b.bar.isConnected && b.bar.parentElement === p ? b.bar.getBoundingClientRect().height : 0;
+      if (p.getBoundingClientRect().height - inside > SLACK) return;
+      delete b.slot.dataset.lfState;
+      b.slot = b.lifted = p;
+      p.dataset.lfState = state;
+      if (state !== 'removed') { p.before(b.bar); b.bar.lfTarget = p; }
+    }
   }
 
   // Bars whose item LinkedIn removed or moved.

@@ -75,6 +75,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // Same, when the card also holds a reactions row and comments LinkedIn
   // doesn't label as such: the whole card goes, no outline around the bar.
   await check('#p-ad2', 'collapsed', /it’s an ad/);
+  // LinkedIn's real card (DevTools dump): the bordered card goes with the
+  // ad, so its border can't show as a second line round ours.
+  await check('#p-ad4', 'collapsed', /it’s an ad/);
+  assert.equal(await page.$eval('#card-ad4', (c) => !!c.closest('[data-lf-state="collapsed"]')), true, 'real LinkedIn ad card is hidden whole');
+  assert.equal(await page.$eval('#card-ad4', (c) => !!c.querySelector('.lf-bar')), false, 'bar is outside the real ad card');
   assert.equal(await page.$eval('#card-ad2', (c) => !!c.closest('[data-lf-state]')), true, 'the ad card goes too, no second outline');
   await check('#p-it2', 'collapsed', /mentions “crypto”/);
   assert.equal(await page.isVisible('#c-it2'), false, 'comments in the card are hidden');
@@ -102,7 +107,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // The chip next to "Select feed view" shows the count.
   const chip = await page.$eval('.lf-chip', (c) => c.shadowRoot.querySelector('button').textContent.trim());
-  assert.equal(chip, "7 posts, 1 comment, 2 boxes hidden");
+  assert.equal(chip, "8 posts, 1 comment, 2 boxes hidden");
   // On the same line as "Select feed view", at the left.
   const [chipBox, ctlBox] = await page.evaluate(() => [document.querySelector('.lf-chip'), [...document.querySelectorAll('main button')].find((b) => /Select feed view/.test(b.textContent))].map((e) => e.getBoundingClientRect().toJSON()));
   assert.ok(Math.abs((chipBox.top + chipBox.height / 2) - (ctlBox.top + ctlBox.height / 2)) < 3, 'chip not on the same line');
@@ -168,7 +173,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   // Stats were recorded once per item (a reload doesn't count them again).
   const stats = await worker.evaluate(() => chrome.storage.local.get('stats').then((r) => r.stats));
-  assert.equal(stats.total, 10, `stats total ${stats.total}`);
+  assert.equal(stats.total, 11, `stats total ${stats.total}`);
   console.log('ok stats', JSON.stringify(Object.values(stats.days)[0]));
 
   // Turning on "Add to your feed", avatar hiding and remove mode.
