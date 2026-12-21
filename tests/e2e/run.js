@@ -187,8 +187,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.$eval('#lf-settings', (h) => h.shadowRoot.querySelector('#tab-content').click());
   // Keyword field: "Posts and comments" sits inside it; "Case sensitive"
   // shares the row below with the helper buttons, and is saved on the rule.
-  assert.equal(await page.$eval('#lf-settings', (h) => !!h.shadowRoot.querySelector('.add .field select.in-field') && !!h.shadowRoot.querySelector('.below .ops + .switch input[aria-label="Case sensitive"]')), true, 'keyword field layout');
-  await page.$eval('#lf-settings', (h) => { const r = h.shadowRoot; r.querySelector('.below .switch input').click(); const i = r.querySelector('.field input'); i.value = 'NFT'; i.dispatchEvent(new Event('input')); r.querySelector('.add .btn.primary').click(); });
+  assert.equal(await page.$eval('#lf-settings', (h) => !!h.shadowRoot.querySelector('.add .field select.in-field') && !!h.shadowRoot.querySelector('.ops .ops-end .switch input[aria-label="Case sensitive"]')), true, 'keyword field layout');
+  await page.$eval('#lf-settings', (h) => { const r = h.shadowRoot; r.querySelector('.ops-end .switch input').click(); const i = r.querySelector('.field input'); i.value = 'NFT'; i.dispatchEvent(new Event('input')); r.querySelector('.add .btn.primary').click(); });
   await page.waitForTimeout(300);
   const nft = (await worker.evaluate(() => LF.store.load())).keywords.find((k) => k.value === 'NFT');
   assert.equal(nft && nft.caseSensitive, true, 'case-sensitive rule saved');
