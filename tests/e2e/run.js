@@ -57,7 +57,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
   await check('#p-crypto', 'collapsed', /^Post hidden · mentions “crypto”$/);
   await check('#p-person', 'collapsed', /^Post hidden · by Growth Guru$/);
-  await check('#p-ad', 'collapsed', /^Post hidden · it’s an ad$/);
+  await check('#p-ad', 'collapsed', /^Ad hidden$/);
   // The ad's empty frame after it would draw a second line under the bar.
   assert.equal(await page.$eval('#ad-frame > .card', (c) => c.getBoundingClientRect().height), 0, 'empty frame after the ad is hidden');
   await page.$eval('#ad-frame > .card', (c) => { c.textContent = 'Now with content'; });
@@ -74,25 +74,42 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.equal(await page.$eval('#card-it', (c) => c.closest('[data-lf-state]').dataset.lfState), 'collapsed');
   // Same, when the card also holds a reactions row and comments LinkedIn
   // doesn't label as such: the whole card goes, no outline around the bar.
-  await check('#p-ad2', 'collapsed', /it’s an ad/);
+  await check('#p-ad2', 'collapsed', /^Ad hidden$/);
   // LinkedIn's real card (DevTools dump): the bordered card goes with the
   // ad, so its border can't show as a second line round ours.
-  await check('#p-ad4', 'collapsed', /it’s an ad/);
-  await check('#p-offer', 'collapsed', /^Post hidden · LinkedIn’s own offer$/);
-  assert.equal(await page.$eval('#card-offer', (c) => !!c.closest('[data-lf-state="collapsed"]')), true, 'the whole offer card is hidden');
-  assert.equal(await page.$eval('#card-ad4', (c) => !!c.closest('[data-lf-state="collapsed"]')), true, 'real LinkedIn ad card is hidden whole');
-  assert.equal(await page.$eval('#card-ad4', (c) => !!c.querySelector('.lf-bar')), false, 'bar is outside the real ad card');
+  await check('#p-ad4', 'collapsed', /^Ad hidden$/);
+  await check('#p-offer', 'collapsed', /^LinkedIn offer hidden$/);
+  assert.equal(await page.$eval('#card-offer', (c) => c.dataset.lfShell), '', 'offer card frame is invisible');
+  // LinkedIn's lazy list must stay as it is, or it stops loading posts: no
+  // list item hidden, nothing of ours put between them. The card's frame is
+  // made invisible instead, so ours is the only outline.
+  assert.equal(await page.$eval('#card-ad4', (c) => !c.closest('[data-lf-state]') && c.querySelector(':scope > .lf-bar') !== null), true, 'line sits inside the real card, card itself not hidden');
+  assert.equal(await page.$eval('#card-ad4', (c) => [getComputedStyle(c).borderTopColor, getComputedStyle(c).backgroundColor].join()), 'rgba(0, 0, 0, 0),rgba(0, 0, 0, 0)', 'card frame is invisible');
+  assert.equal(await page.$$eval('[data-lazy-mount-id]', (l) => l.filter((x) => x.closest('[data-lf-state]')).length), 0, 'no lazy list item hidden');
+  assert.equal(await page.$$eval('[data-testid="mainFeed"] > .lf-bar + [data-lazy-mount-id]', (l) => l.length), 0, 'nothing of ours between the lazy list items');
   // LinkedIn spaces the feed with a flex gap: the line gets the same 8px
   // above and below as any post, not 8px plus its own margin.
   const gaps = await page.evaluate(() => {
-    const bar = document.getElementById('p-ad4').closest('[data-lf-state]').previousElementSibling;
-    const vis = (n) => { for (; n; n = n.nextElementSibling) { const r = n.getBoundingClientRect(); if (r.height) return r; const d = [...n.querySelectorAll('*')].find((x) => x.getBoundingClientRect().height); if (d) return d.getBoundingClientRect(); } return null; };
-    const b = bar.shadowRoot.querySelector('.bar').getBoundingClientRect(), next = vis(bar.nextElementSibling); // the drawn line, not its host
-    let prev = bar.previousElementSibling, pr = null;
-    for (; prev && !pr; prev = prev.previousElementSibling) { const r = prev.getBoundingClientRect(); if (r.height) pr = r; else { const d = [...prev.querySelectorAll('*')].reverse().find((x) => x.getBoundingClientRect().height && !x.closest('[data-lf-state="collapsed"]')); if (d) pr = d.closest('.card, .lcard, .lf-bar')?.getBoundingClientRect() || d.getBoundingClientRect(); } }
-    return [Math.round(b.top - pr.bottom), Math.round(next.top - b.bottom)];
+    const line = document.querySelector('#card-ad4 > .lf-bar').shadowRoot.querySelector('.bar').getBoundingClientRect(); // the drawn line, not its host
+    const boxOf = (n) => { const d = [n, ...n.querySelectorAll('*')].find((x) => getComputedStyle(x).display !== 'contents' && x.getBoundingClientRect().height); return d && d.getBoundingClientRect(); };
+    const item = document.getElementById('card-ad4').closest('[data-lazy-mount-id]');
+    let p = item.previousElementSibling, n = item.nextElementSibling;
+    while (p && !boxOf(p)) p = p.previousElementSibling;
+    while (n && !boxOf(n)) n = n.nextElementSibling;
+    return [Math.round(line.top - boxOf(p).bottom), Math.round(boxOf(n).top - line.bottom)];
   });
   assert.deepEqual(gaps, [8, 8], `gaps above and below the line: ${gaps}`);
+  // Shown again: the line becomes the card's header, with no gap and no
+  // second frame between it and the post.
+  await page.$eval('#card-ad4 > .lf-bar', (b) => b.shadowRoot.querySelector('.show').click());
+  await page.waitForTimeout(200);
+  const shown = await page.$eval('#card-ad4', (c) => {
+    const host = c.querySelector(':scope > .lf-bar'), line = host.shadowRoot.querySelector('.bar').getBoundingClientRect();
+    return { inCard: host.hasAttribute('data-in-card'), gap: Math.round(c.querySelector('#p-ad4 .pad').getBoundingClientRect().top - line.bottom), frame: getComputedStyle(c).borderTopWidth };
+  });
+  assert.deepEqual(shown, { inCard: true, gap: 0, frame: '1px' }, `shown ad: ${JSON.stringify(shown)}`);
+  await page.$eval('#card-ad4 > .lf-bar', (b) => b.shadowRoot.querySelector('.show').click());
+  await page.waitForTimeout(200);
   assert.equal(await page.$eval('#card-ad2', (c) => !!c.closest('[data-lf-state]')), true, 'the ad card goes too, no second outline');
   await check('#p-it2', 'collapsed', /mentions “crypto”/);
   assert.equal(await page.isVisible('#c-it2'), false, 'comments in the card are hidden');
