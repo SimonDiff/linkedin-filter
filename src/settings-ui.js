@@ -128,19 +128,23 @@
     .btn:focus-visible, .close:focus-visible, .x:focus-visible { outline: 2px solid ${BLUE}; outline-offset: 1px; }
     .add .btn { height: 36px; border-radius: 18px; }
     /* The keyword field, with "Posts and comments" inside it as a pill. */
-    .field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 36px; box-sizing: border-box; padding: 0 5px 0 0; border: 1px solid rgba(0,0,0,.6); border-radius: 4px; background: #fff; cursor: text; }
-    .field:focus-within { border-color: ${BLUE}; box-shadow: 0 0 0 1px ${BLUE}; }
-    .field input[type=text] { border: 0; height: 34px; background: transparent; }
-    .field input[type=text]:focus { box-shadow: none; }
     select.in-field { flex: none; height: 26px; border: 0; border-radius: 13px; padding: 0 26px 0 10px; font-size: 12px; font-weight: 700; color: #004182; background: #e8f0f9 ${CHEVRON_BLUE} no-repeat right 8px center / 12px; }
     select.in-field:hover { background-color: #d6e6f6; }
     select.in-field:focus { box-shadow: 0 0 0 2px ${BLUE}; }
-    .ops.wide { display: flex; flex-wrap: nowrap; }
-    .ops.wide button { flex: none; white-space: nowrap; gap: 4px; padding: 0 8px 0 5px; font-size: 12.5px; }
-    .ops.wide code { min-width: 16px; height: 16px; }
-    .ops-end { margin-left: auto; flex: none; display: inline-flex; align-items: center; padding: 0 8px 0 10px; box-shadow: inset 1px 0 0 rgba(0,0,0,.12); }
+    /* Keyword composer: one box with the helpers on top like a formatting
+       toolbar, the text in the middle, and where + Add along the bottom. */
+    .composer { margin: 4px 0 6px; border: 1px solid rgba(0,0,0,.6); border-radius: 8px; background: #fff; overflow: hidden; cursor: text; }
+    .composer:focus-within { border-color: ${BLUE}; box-shadow: 0 0 0 1px ${BLUE}; }
+    .composer .ops { display: flex; flex-wrap: nowrap; margin: 0; border-radius: 0; box-shadow: inset 0 -1px 0 rgba(0,0,0,.12); background: #f9fafb; overflow-x: auto; scrollbar-width: none; cursor: default; }
+    .composer .ops button { flex: 1 0 auto; justify-content: center; white-space: nowrap; gap: 4px; padding: 0 8px; font-size: 12.5px; }
+    .composer .ops code { min-width: 16px; height: 16px; }
+    .ops-end { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; box-shadow: inset 1px 0 0 rgba(0,0,0,.12); }
     .ops-end .switch { gap: 6px; }
-    .ops-end .switch-text { font-size: 12.5px; color: rgba(0,0,0,.7); }
+    .ops-end .switch-text { font-size: 12.5px; color: rgba(0,0,0,.7); white-space: nowrap; }
+    .composer-line { display: flex; align-items: center; gap: 8px; padding-right: 8px; }
+    .composer input[type=text] { flex: 1; min-width: 0; box-sizing: border-box; height: 44px; border: 0; border-radius: 0; padding: 0 12px; background: transparent; }
+    .composer input[type=text]:focus { box-shadow: none; }
+    .composer-line .btn { flex: none; height: 30px; border-radius: 15px; padding: 0 16px; }
     .chip.cs { font-weight: 700; color: #004182; background: #e8f0f9; }
     .msg { font-size: 12px; margin: 0 0 8px; color: rgba(0,0,0,.6); }
     .msg.err { color: #cc1016; }
@@ -399,7 +403,7 @@
 
   // The helper buttons, in one toolbar; `end` (optional) sits at its right end.
   function opButtons(input, end) {
-    return h('div', { class: `ops${end ? ' wide' : ''}`, role: 'toolbar', 'aria-label': 'Rule helpers' }, OPS.map(([id, sym, label]) =>
+    return h('div', { class: 'ops', role: 'toolbar', 'aria-label': 'Rule helpers' }, OPS.map(([id, sym, label]) =>
       h('button', { type: 'button', title: label, onmousedown: (e) => e.preventDefault(), onclick: () => applyOp(input, id) }, h('code', {}, sym), label)),
       end ? h('span', { class: 'ops-end' }, end) : null);
   }
@@ -509,14 +513,13 @@
       input.addEventListener('input', () => check(false));
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
       if (kind !== 'keyword') return [h('div', { class: 'add' }, input, scope, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')), note];
-      // Keywords: where it applies sits inside the field; the helpers and
-      // "Case sensitive" share the row below.
-      return [
-        h('div', { class: 'add' },
-          h('label', { class: 'field' }, input, scope),
-          h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')),
+      // Keywords: one box, like a small editor. Helpers and "Case sensitive"
+      // on top; below, the text, where it applies, and Add on one line.
+      const box = h('div', { class: 'composer' },
         opButtons(input, toggle(caseNext, (on) => { caseNext = on; }, 'Match upper and lower case exactly', true, 'Case sensitive')),
-        note];
+        h('div', { class: 'composer-line' }, input, scope, h('button', { class: 'btn primary', type: 'button', onclick: add }, 'Add')));
+      box.addEventListener('mousedown', (e) => { if (e.target === box || e.target.classList.contains('composer-line')) { e.preventDefault(); input.focus(); } });
+      return [box, note];
     }
 
     function howRulesWork() {
